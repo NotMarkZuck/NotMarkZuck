@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arc and line tile explorer</title>
-<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. Similar to Truchet tiles.">
+<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. Similar to Truchet tiles.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: engineering datasheet, exact and calm
@@ -61,7 +61,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 <div class="scroll"><table id="tbl"><thead><tr><th>Grid</th><th>Cells</th><th>Free (6 per cell)</th><th>Connected (exact)</th><th>Connected, digits</th></tr></thead><tbody></tbody></table></div></section>
 
 <section class="band"><h2>Every connected 2 × 2 module</h2>
-<p class="note" id="galn"></p><canvas id="gal"></canvas></section>
+<p class="note" id="galn"></p><div class="row" id="leg" style="margin-bottom:14px"></div><canvas id="gal"></canvas></section>
 
 <section class="band"><div class="verdict"><h2>Verdict</h2><p id="ver"></p>
 <p>For Grasshopper, the same logic works. Give each cell a number from 0 to 5 (arc rotated 0, 90, 180 or 270 degrees, or lines horizontal or vertical). Go through the cells row by row and pick a state that matches the open edges above and to the left. That one rule is everything the "Connected" mode does here.</p></div></section>
@@ -69,14 +69,14 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 <script>
 {
 const T=[ // open edges [top,right,bottom,left]; arcs centred at a corner
- {n:'Arc 0°',o:[1,0,0,1],c:[0,0]},{n:'Arc 90°',o:[1,1,0,0],c:[1,0]},{n:'Arc 180°',o:[0,1,1,0],c:[1,1]},{n:'Arc 270°',o:[0,0,1,1],c:[0,1]},
- {n:'Lines —',o:[0,1,0,1]},{n:'Lines |',o:[1,0,1,0]}];
+ {n:'Arc 0°',o:[1,0,0,1],c:[0,0],col:'#7cc3f5'},{n:'Arc 90°',o:[1,1,0,0],c:[1,0],col:'#6cc58a'},{n:'Arc 180°',o:[0,1,1,0],c:[1,1],col:'#ffd95a'},{n:'Arc 270°',o:[0,0,1,1],c:[0,1],col:'#edb169'},
+ {n:'Lines —',o:[0,1,0,1],col:'#e46a6a'},{n:'Lines |',o:[1,0,1,0],col:'#6fc3d0'}];
 const $=id=>document.getElementById(id),cs=getComputedStyle(document.documentElement);
 let N=12,con=true,bias=.65,G=[],hist=[];
 function ink(){return getComputedStyle(document.body).color}
-function draw(ctx,t,x,y,s){
+function draw(ctx,t,x,y,s,col){
  ctx.save();ctx.beginPath();ctx.rect(x,y,s,s);ctx.clip();
- ctx.strokeStyle=ink();ctx.lineWidth=s*.16;ctx.lineCap='butt';
+ ctx.strokeStyle=col||ink();ctx.lineWidth=s*.16;ctx.lineCap='butt';
  const R=[1/6,.5,5/6];
  for(const r of R){ctx.beginPath();
   if(t.c){ctx.arc(x+t.c[0]*s,y+t.c[1]*s,r*s,0,7)}
@@ -137,7 +137,8 @@ function gallery(){
  $('galn').textContent=L.length+' of the 1,296 possible 2 × 2 combinations keep every band connected. Each one can be a repeating module or a seed for a larger pattern.';
  const g=$('gal'),W=g.clientWidth,cols=Math.max(6,Math.floor(W/64)),cell=W/cols,rowsN=Math.ceil(L.length/cols),d=devicePixelRatio||1;
  g.style.height=rowsN*cell+'px';g.width=W*d;g.height=rowsN*cell*d;const ctx=g.getContext('2d');ctx.scale(d,d);
- L.forEach((q,i)=>{const x=(i%cols)*cell+cell*.1,y=Math.floor(i/cols)*cell+cell*.1,s=cell*.4;q.forEach((t,j)=>draw(ctx,T[t],x+(j%2)*s,y+(j>>1)*s,s))})}
+ L.forEach((q,i)=>{const x=(i%cols)*cell+cell*.1,y=Math.floor(i/cols)*cell+cell*.1,s=cell*.4;q.forEach((t,j)=>draw(ctx,T[t],x+(j%2)*s,y+(j>>1)*s,s,T[t].col))})}
+$('leg').innerHTML=T.map(t=>'<span style="display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-right:12px"><i style="width:16px;height:16px;background:'+t.col+'"></i>'+t.n+'</span>').join('');
 $('tiles').innerHTML=T.map((t,i)=>'<figure><canvas id="t'+i+'"></canvas><figcaption>'+t.n+'</figcaption></figure>').join('');
 function tiles(){T.forEach((t,i)=>{const c=$('t'+i),W=c.clientWidth,d=devicePixelRatio||1;c.width=c.height=W*d;const x=c.getContext('2d');x.scale(d,d);draw(x,t,0,0,W)})}
 $('grid').addEventListener('click',e=>{const r=e.target.getBoundingClientRect(),s=r.width/N,x=Math.floor((e.clientX-r.left)/s),y=Math.floor((e.clientY-r.top)/s);if(x<0||y<0||x>=N||y>=N)return;hist.push(G.slice());const i=y*N+x;G[i]=G[i]<4?(G[i]+1)%4:(G[i]==4?5:4);render()});
