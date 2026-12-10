@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arc and line tile explorer</title>
+<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. Similar to Truchet tiles.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: engineering datasheet, exact and calm
+   IDEA: a tile-maker's specification sheet that also proves a counting claim
+   PICTURE: the live tiled grid itself, large, clickable
+   COLOUR and TYPE: cobalt strip, white, black, pale blue zones; Space Grotesk + Inter
+   LAYOUT: title strip, grid with controls, count table, module gallery, verdict */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0b0f,#e8ecff);--zone:light-dark(#eef2ff,#141a30);--co:#1240e0;--line:light-dark(#c9d3f5,#2a3358);--tile:light-dark(#0b0b0f,#e8ecff);--tbg:light-dark(#fff,#0f1426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",sans-serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(28px,4.4vw,46px)}h2{font-size:clamp(22px,2.6vw,30px)}
+.strip{background:var(--co);color:#fff;padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.strip p{max-width:68ch;margin:0;opacity:.92}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1340px;margin:auto}
+.play{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){.play{grid-template-columns:minmax(0,1fr)}}
+#gwrap{background:var(--zone);padding:12px;border:1px solid var(--line)}
+#grid{width:100%;aspect-ratio:1;display:block;cursor:pointer;background:var(--tbg)}
+.panel{display:grid;gap:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--co);background:var(--bg);color:var(--ink);cursor:pointer}
+button.on,button.pri{background:var(--co);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ff9a3c;outline-offset:2px}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--co)}
+.big{font:600 clamp(26px,3.4vw,40px)/1.1 "Space Grotesk",sans-serif;color:var(--co)}
+:root[data-theme=dark] .big{color:#8fa8ff}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:#8fa8ff}}
+.note{font-size:14px;opacity:.75}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.tiles figure{margin:0;text-align:center;font-size:13px}.tiles canvas{width:100%;aspect-ratio:1;border:1px solid var(--line);background:var(--tbg)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{font-size:14px}th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+#gal{width:100%;display:block;background:var(--tbg);border:1px solid var(--line)}
+.verdict{background:var(--zone);border-left:0;padding:24px;display:grid;gap:10px}
+.verdict p{margin:0;max-width:72ch}
+</style></head><body>
+<header class="strip"><h1>You're right: two tiles fill a 100 × 100 grid in far more than tens of thousands of ways</h1>
+<p>The arc tile has 4 distinct orientations and the line tile has 2. Flipping adds nothing new, because a mirrored arc looks the same as a rotated one. That gives 6 tile states per cell. Even if every band has to join up with its neighbour, the count gets astronomically large.</p></header>
+
+<section class="band play">
+ <div id="gwrap"><canvas id="grid" aria-label="Tile grid, click a tile to rotate it"></canvas></div>
+ <div class="panel">
+  <div><label for="n">Grid size: <span id="nv"></span></label><input id="n" type="range" min="2" max="100" value="12"></div>
+  <div><label>Rule</label><div class="row"><button id="mFree">Free: any tile anywhere</button><button id="mCon" class="on">Connected: bands never break</button></div></div>
+  <div><label for="bias">Arc vs line mix: <span id="bv"></span></label><input id="bias" type="range" min="0" max="100" value="65"></div>
+  <div class="row"><button class="pri" id="rand">New random pattern</button><button id="undo">Undo</button></div>
+  <div><div class="note">Possible configurations of this <span id="nn"></span> grid under the current rule</div><div class="big" id="cnt"></div><div class="note" id="cntx"></div></div>
+  <div><label>The 6 tile states (click the grid to rotate a tile through them)</label><div class="tiles" id="tiles"></div></div>
+ </div>
+</section>
+
+<section class="band"><h2>How fast the number grows</h2>
+<p class="note">"Connected" means where two tiles meet, either both have bands touching that edge or neither does, so the snake lines run on without breaks. Bands may run off the outer edge, so the pattern can carry on forever. Counts up to 10 × 10 are exact. The 100 × 100 figure is extrapolated from the growth rate.</p>
+<div class="scroll"><table id="tbl"><thead><tr><th>Grid</th><th>Cells</th><th>Free (6 per cell)</th><th>Connected (exact)</th><th>Connected, digits</th></tr></thead><tbody></tbody></table></div></section>
+
+<section class="band"><h2>Every connected 2 × 2 module</h2>
+<p class="note" id="galn"></p><canvas id="gal"></canvas></section>
+
+<section class="band"><div class="verdict"><h2>Verdict</h2><p id="ver"></p>
+<p>For Grasshopper, the same logic works. Give each cell a number from 0 to 5 (arc rotated 0, 90, 180 or 270 degrees, or lines horizontal or vertical). Go through the cells row by row and pick a state that matches the open edges above and to the left. That one rule is everything the "Connected" mode does here.</p></div></section>
+
+<script>
+{
+const T=[ // open edges [top,right,bottom,left]; arcs centred at a corner
+ {n:'Arc 0°',o:[1,0,0,1],c:[0,0]},{n:'Arc 90°',o:[1,1,0,0],c:[1,0]},{n:'Arc 180°',o:[0,1,1,0],c:[1,1]},{n:'Arc 270°',o:[0,0,1,1],c:[0,1]},
+ {n:'Lines —',o:[0,1,0,1]},{n:'Lines |',o:[1,0,1,0]}];
+const $=id=>document.getElementById(id),cs=getComputedStyle(document.documentElement);
+let N=12,con=true,bias=.65,G=[],hist=[];
+function ink(){return getComputedStyle(document.body).color}
+function draw(ctx,t,x,y,s){
+ ctx.save();ctx.beginPath();ctx.rect(x,y,s,s);ctx.clip();
+ ctx.strokeStyle=ink();ctx.lineWidth=s*.16;ctx.lineCap='butt';
+ const R=[1/6,.5,5/6];
+ for(const r of R){ctx.beginPath();
+  if(t.c){ctx.arc(x+t.c[0]*s,y+t.c[1]*s,r*s,0,7)}
+  else if(t.o[1]){ctx.moveTo(x,y+r*s);ctx.lineTo(x+s,y+r*s)}
+  else{ctx.moveTo(x+r*s,y);ctx.lineTo(x+r*s,y+s)}
+  ctx.stroke()}
+ ctx.restore()}
+function pick(list){ // weight arcs by bias
+ const w=list.map(i=>i<4?bias:1-bias),s=w.reduce((a,b)=>a+b,0)||1;let r=Math.random()*s;
+ for(let k=0;k<list.length;k++){r-=w[k];if(r<=0)return list[k]}return list[list.length-1]}
+function randomize(){
+ hist.push(G.slice());G=new Array(N*N);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  let ok=[0,1,2,3,4,5];
+  if(con){ok=ok.filter(i=>(y==0||T[i].o[0]==T[G[(y-1)*N+x]].o[2])&&(x==0||T[i].o[3]==T[G[y*N+x-1]].o[1]))}
+  G[y*N+x]=pick(ok)}
+ render()}
+function render(){
+ const c=$('grid'),W=c.clientWidth,d=devicePixelRatio||1;c.width=c.height=W*d;
+ const ctx=c.getContext('2d');ctx.scale(d,d);const s=W/N;
+ for(let i=0;i<N*N;i++)draw(ctx,T[G[i]],(i%N)*s,Math.floor(i/N)*s,s);
+ if(N<=30){ctx.strokeStyle='rgba(18,64,224,.18)';ctx.lineWidth=1;for(let k=1;k<N;k++){ctx.beginPath();ctx.moveTo(k*s,0);ctx.lineTo(k*s,W);ctx.moveTo(0,k*s);ctx.lineTo(W,k*s);ctx.stroke()}}
+ if(con){ // mark broken seams after manual edits
+  ctx.fillStyle='#ff5c2a';for(let y=0;y<N;y++)for(let x=0;x<N;x++){const t=T[G[y*N+x]];
+   if(x<N-1&&t.o[1]!=T[G[y*N+x+1]].o[3])ctx.fillRect((x+1)*s-2,y*s,4,s);
+   if(y<N-1&&t.o[2]!=T[G[(y+1)*N+x]].o[0])ctx.fillRect(x*s,(y+1)*s-2,s,4)}}
+ showCount()}
+// exact count of connected fillings of an n x m grid (free outer boundary)
+const memo={};
+function countCon(n,m){const k=n+'x'+m;if(memo[k])return memo[k];
+ let dp=new Map();for(let mk=0;mk<(1<<n);mk++)dp.set(mk,1n);
+ for(let r=0;r<m;r++){
+  let cur=new Map();for(const[mk,v]of dp)for(const l of[0,1])cur.set(mk*2+l,(cur.get(mk*2+l)||0n)+v);
+  for(let c=0;c<n;c++){const nx=new Map();
+   for(const[key,v]of cur){const l=key&1,mk=key>>1,t=(mk>>c)&1;
+    for(const tt of T){if(tt.o[0]!=t||tt.o[3]!=l)continue;const nm=(mk&~(1<<c))|(tt.o[2]<<c),nk=nm*2+tt.o[1];nx.set(nk,(nx.get(nk)||0n)+v)}}
+   cur=nx}
+  dp=new Map();for(const[key,v]of cur){const mk=key>>1;dp.set(mk,(dp.get(mk)||0n)+v)}}
+ let s=0n;for(const v of dp.values())s+=v;return memo[k]=s}
+const fmt=b=>{const s=b.toString();return s.length<=15?BigInt(s).toLocaleString('en-US'):s[0]+'.'+s.slice(1,4)+' × 10^'+(s.length-1)};
+// growth per cell from exact squares, used for big grids
+let rate=0;{const a=Math.log10(Number(countCon(9,9))),b=countCon(10,10).toString();const lb=Math.log10(Number(b.slice(0,15)))+b.length-15;rate=(lb-a)/(100-81)}
+function est(cells){const e=cells*rate;return '≈ 10^'+Math.round(e).toLocaleString('en-US')}
+function showCount(){
+ $('nn').textContent=N+' × '+N;const cells=N*N;
+ if(!con){const d=cells*Math.log10(6);$('cnt').textContent=cells<=18?fmt(6n**BigInt(cells)):'≈ 10^'+Math.floor(d).toLocaleString('en-US');$('cntx').textContent='6 choices in each of '+cells.toLocaleString('en-US')+' cells: 6^'+cells}
+ else if(N<=10){const v=countCon(N,N);$('cnt').textContent=fmt(v);$('cntx').textContent=v.toString().length+' digits, exact count'}
+ else{$('cnt').textContent=est(cells);$('cntx').textContent='Extrapolated: about '+(10**rate).toFixed(3)+' times more patterns for each added cell'}}
+function table(){
+ const rows=[];for(let n=1;n<=10;n++){const v=countCon(n,n);rows.push([n+' × '+n,n*n,'≈ 10^'+(n*n*Math.log10(6)).toFixed(1),fmt(v),v.toString().length])}
+ rows.push(['100 × 100',10000,'≈ 10^'+Math.round(10000*Math.log10(6)).toLocaleString('en-US'),est(10000),'≈ '+Math.round(10000*rate).toLocaleString('en-US')]);
+ $('tbl').tBodies[0].innerHTML=rows.map(r=>'<tr>'+r.map(c=>'<td>'+(typeof c=='number'?c.toLocaleString('en-US'):c)+'</td>').join('')+'</tr>').join('');
+ const c3=countCon(3,3),c5=countCon(5,5);
+ $('ver').textContent='Your claim holds, and by a huge margin. A single 3 × 3 module already allows '+fmt(c3)+' connected arrangements, and a 5 × 5 module allows '+fmt(c5)+'. Your 100 × 100 field allows roughly 10^'+Math.round(10000*rate).toLocaleString('en-US')+' connected patterns (a 1 followed by about '+Math.round(10000*rate).toLocaleString('en-US')+' zeros), against about 10^80 atoms in the observable universe. You will never run out. The real design work is choosing which ones look good, for example with the arc-and-line mix slider.'}
+function gallery(){
+ const L=[];for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++)for(let d=0;d<6;d++){
+  if(T[a].o[1]!=T[b].o[3]||T[c].o[1]!=T[d].o[3]||T[a].o[2]!=T[c].o[0]||T[b].o[2]!=T[d].o[0])continue;L.push([a,b,c,d])}
+ $('galn').textContent=L.length+' of the 1,296 possible 2 × 2 combinations keep every band connected. Each one can be a repeating module or a seed for a larger pattern.';
+ const g=$('gal'),W=g.clientWidth,cols=Math.max(6,Math.floor(W/64)),cell=W/cols,rowsN=Math.ceil(L.length/cols),d=devicePixelRatio||1;
+ g.style.height=rowsN*cell+'px';g.width=W*d;g.height=rowsN*cell*d;const ctx=g.getContext('2d');ctx.scale(d,d);
+ L.forEach((q,i)=>{const x=(i%cols)*cell+cell*.1,y=Math.floor(i/cols)*cell+cell*.1,s=cell*.4;q.forEach((t,j)=>draw(ctx,T[t],x+(j%2)*s,y+(j>>1)*s,s))})}
+$('tiles').innerHTML=T.map((t,i)=>'<figure><canvas id="t'+i+'"></canvas><figcaption>'+t.n+'</figcaption></figure>').join('');
+function tiles(){T.forEach((t,i)=>{const c=$('t'+i),W=c.clientWidth,d=devicePixelRatio||1;c.width=c.height=W*d;const x=c.getContext('2d');x.scale(d,d);draw(x,t,0,0,W)})}
+$('grid').addEventListener('click',e=>{const r=e.target.getBoundingClientRect(),s=r.width/N,x=Math.floor((e.clientX-r.left)/s),y=Math.floor((e.clientY-r.top)/s);if(x<0||y<0||x>=N||y>=N)return;hist.push(G.slice());const i=y*N+x;G[i]=G[i]<4?(G[i]+1)%4:(G[i]==4?5:4);render()});
+$('n').oninput=e=>{N=+e.target.value;$('nv').textContent=N+' × '+N;hist=[];randomize()};
+$('bias').oninput=e=>{bias=e.target.value/100;$('bv').textContent=e.target.value+'% arcs'};
+$('mFree').onclick=()=>{con=false;$('mFree').classList.add('on');$('mCon').classList.remove('on');randomize()};
+$('mCon').onclick=()=>{con=true;$('mCon').classList.add('on');$('mFree').classList.remove('on');randomize()};
+$('rand').onclick=randomize;$('undo').onclick=()=>{if(hist.length){G=hist.pop();render()}};
+$('bias').onchange=randomize;
+$('nv').textContent=N+' × '+N;$('bv').textContent='65% arcs';
+randomize();hist=[];table();tiles();gallery();
+const ro=new ResizeObserver(()=>{render();tiles();gallery()});ro.observe(document.body);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{render();tiles();gallery()});
+}
+</script></body></html>
