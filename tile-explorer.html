@@ -69,8 +69,8 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 <script>
 {
 const T=[ // open edges [top,right,bottom,left]; arcs centred at a corner
- {n:'Arc 0°',o:[1,0,0,1],c:[0,0],col:'#7cc3f5'},{n:'Arc 90°',o:[1,1,0,0],c:[1,0],col:'#6cc58a'},{n:'Arc 180°',o:[0,1,1,0],c:[1,1],col:'#ffd95a'},{n:'Arc 270°',o:[0,0,1,1],c:[0,1],col:'#edb169'},
- {n:'Lines —',o:[0,1,0,1],col:'#e46a6a'},{n:'Lines |',o:[1,0,1,0],col:'#6fc3d0'}];
+ {n:'Arc 0°',o:[1,0,0,1],c:[0,0],col:'#a9d4f2'},{n:'Arc 90°',o:[1,1,0,0],c:[1,0],col:'#9fdbb5'},{n:'Arc 180°',o:[0,1,1,0],c:[1,1],col:'#ffe48a'},{n:'Arc 270°',o:[0,0,1,1],c:[0,1],col:'#f2c999'},
+ {n:'Lines —',o:[0,1,0,1],col:'#f2a0a0'},{n:'Lines |',o:[1,0,1,0],col:'#a3dce4'}];
 const $=id=>document.getElementById(id),cs=getComputedStyle(document.documentElement);
 let N=12,con=true,bias=.65,G=[],hist=[];
 function ink(){return getComputedStyle(document.body).color}
