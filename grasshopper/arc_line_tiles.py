@@ -45,12 +45,45 @@ OPEN = [
 ]
 
 
+import System
+import Rhino
+
+
+def coerce(item):
+    """Turn whatever Grasshopper hands us (geometry, a Rhino object id, a goo wrapper) into geometry."""
+    if item is None:
+        return None
+    if isinstance(item, System.Guid):
+        obj = Rhino.RhinoDoc.ActiveDoc.Objects.FindId(item)
+        return obj.Geometry if obj else None
+    if hasattr(item, "Value") and not isinstance(item, rg.GeometryBase):
+        item = item.Value  # unwrap Grasshopper goo
+    if hasattr(item, "Geometry") and not isinstance(item, rg.GeometryBase):
+        item = item.Geometry  # Rhino object
+    return item if isinstance(item, rg.GeometryBase) else None
+
+
+def as_list(x):
+    if x is None:
+        return []
+    if isinstance(x, (list, tuple)):
+        return list(x)
+    try:
+        if not isinstance(x, rg.GeometryBase) and not isinstance(x, System.Guid):
+            return list(x)
+    except TypeError:
+        pass
+    return [x]
+
+
 def to_unit_cell(geo_list):
     """Copy the module and move it so its bounding box starts at (0,0,0)."""
+    geo_list = [g for g in (coerce(i) for i in as_list(geo_list)) if g is not None]
     out = []
     bbox = rg.BoundingBox.Empty
+    if not geo_list:
+        return out
     for g in geo_list:
-        if g is None: continue
         bbox.Union(g.GetBoundingBox(True))
     move = rg.Transform.Translation(-bbox.Min.X, -bbox.Min.Y, -bbox.Min.Z)
     for g in geo_list:
@@ -61,8 +94,11 @@ def to_unit_cell(geo_list):
     return out
 
 
-arc_base = to_unit_cell(ArcModule or [])
-line_base = to_unit_cell(LineModule or [])
+arc_base = to_unit_cell(ArcModule)
+line_base = to_unit_cell(LineModule)
+print("Arc pieces read: %d   Line pieces read: %d" % (len(arc_base), len(line_base)))
+if not arc_base or not line_base:
+    print("A module is empty. Right-click ArcModule/LineModule: set List Access, and Type hint = No Type Hint or GeometryBase.")
 center = rg.Point3d(s / 2.0, s / 2.0, 0)
 
 
@@ -127,3 +163,5 @@ for y in range(N):
             d.Transform(move)
             Tiles.append(d)
         Cells.append(rg.Rectangle3d(rg.Plane(rg.Point3d(x * s, y * s, 0), rg.Vector3d.ZAxis), s, s).ToNurbsCurve())
+
+print("Tiles placed: %d" % len(Tiles))
