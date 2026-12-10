@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arc and line tile explorer</title>
-<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, arranged wordlessly by arc count and rotation family, colour-coded by tile orientation. Similar to Truchet tiles.">
+<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. Similar to Truchet tiles.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: engineering datasheet, exact and calm
@@ -61,7 +61,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 <div class="scroll"><table id="tbl"><thead><tr><th>Grid</th><th>Cells</th><th>Free (6 per cell)</th><th>Connected (exact)</th><th>Connected, digits</th></tr></thead><tbody></tbody></table></div></section>
 
 <section class="band"><h2>Every connected 2 × 2 module</h2>
-<div class="row" id="leg" style="margin-bottom:18px;gap:10px"></div><canvas id="gal"></canvas></section>
+<p class="note" id="galn"></p><div class="row" id="leg" style="margin-bottom:14px"></div><canvas id="gal"></canvas></section>
 
 <section class="band"><div class="verdict"><h2>Verdict</h2><p id="ver"></p>
 <p>For Grasshopper, the same logic works. Give each cell a number from 0 to 5 (arc rotated 0, 90, 180 or 270 degrees, or lines horizontal or vertical). Go through the cells row by row and pick a state that matches the open edges above and to the left. That one rule is everything the "Connected" mode does here.</p></div></section>
@@ -131,23 +131,14 @@ function table(){
  $('tbl').tBodies[0].innerHTML=rows.map(r=>'<tr>'+r.map(c=>'<td>'+(typeof c=='number'?c.toLocaleString('en-US'):c)+'</td>').join('')+'</tr>').join('');
  const c3=countCon(3,3),c5=countCon(5,5);
  $('ver').textContent='Your claim holds, and by a huge margin. A single 3 × 3 module already allows '+fmt(c3)+' connected arrangements, and a 5 × 5 module allows '+fmt(c5)+'. Your 100 × 100 field allows roughly 10^'+Math.round(10000*rate).toLocaleString('en-US')+' connected patterns (a 1 followed by about '+Math.round(10000*rate).toLocaleString('en-US')+' zeros), against about 10^80 atoms in the observable universe. You will never run out. The real design work is choosing which ones look good, for example with the arc-and-line mix slider.'}
-function legend(){$('leg').innerHTML=T.map((t,i)=>'<canvas id="lg'+i+'" style="width:28px;height:28px"></canvas>').join('');T.forEach((t,i)=>{const c=$('lg'+i),d=devicePixelRatio||1;c.width=c.height=28*d;const x=c.getContext('2d');x.scale(d,d);draw(x,t,0,0,28,t.col)})}
-function rot(q){const r=t=>t<4?(t+1)%4:9-t;return[r(q[2]),r(q[0]),r(q[3]),r(q[1])]} // quarter turn of a whole module
+function legend(){$('leg').innerHTML=T.map(t=>'<span style="display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-right:12px"><i style="width:16px;height:16px;background:'+t.col+'"></i>'+t.n+'</span>').join('')}
 function gallery(){
  const L=[];for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++)for(let d=0;d<6;d++){
   if(T[a].o[1]!=T[b].o[3]||T[c].o[1]!=T[d].o[3]||T[a].o[2]!=T[c].o[0]||T[b].o[2]!=T[d].o[0])continue;L.push([a,b,c,d])}
- // group into rotation families, then into columns by how many arcs the module holds (0..4)
- const seen=new Set(),cols=[[],[],[],[],[]];
- for(const q of L){const k=q.join();if(seen.has(k))continue;const orb=[];let m=q;for(let i=0;i<4;i++){const mk=m.join();if(!orb.some(o=>o.join()==mk))orb.push(m);seen.add(mk);m=rot(m)}
-  cols[q.filter(t=>t<4).length].push(orb)}
- cols.forEach(c=>c.sort((x,y)=>y.length-x.length||x[0].join().localeCompare(y[0].join())));
- const g=$('gal'),W=g.clientWidth,gap=.7,u=W/(20+4*gap),rows=Math.max(...cols.map(c=>c.length)),foot=1.4*u,H=rows*u+foot+u*.3,d=devicePixelRatio||1;
- g.style.height=H+'px';g.width=W*d;g.height=H*d;const ctx=g.getContext('2d');ctx.scale(d,d);
- const base=rows*u+u*.15;ctx.strokeStyle=ink();ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,base);ctx.lineTo(W,base);ctx.stroke();ctx.globalAlpha=1;
- cols.forEach((col,k)=>{const x0=k*(4+gap)*u;
-  col.forEach((orb,r)=>{const y=base-(r+1)*u;orb.forEach((q,j)=>{const x=x0+j*u+u*.1,s=u*.4;q.forEach((t,i)=>draw(ctx,T[t],x+(i%2)*s,y+u*.1+(i>>1)*s,s,T[t].col))})});
-  // footer glyph: k arcs and 4-k bars, in ink
-  const fs=u*.5,fx=x0+2*u-fs;ctx.globalAlpha=.55;[0,1,2,3].forEach(i=>draw(ctx,T[i<k?[0,1,3,2][i]:(i%2?5:4)],fx+(i%2)*fs,base+u*.25+(i>>1)*fs,fs));ctx.globalAlpha=1})}
+ $('galn').textContent=L.length+' of the 1,296 possible 2 × 2 combinations keep every band connected. Each one can be a repeating module or a seed for a larger pattern.';
+ const g=$('gal'),W=g.clientWidth,cols=Math.max(6,Math.floor(W/64)),cell=W/cols,rowsN=Math.ceil(L.length/cols),d=devicePixelRatio||1;
+ g.style.height=rowsN*cell+'px';g.width=W*d;g.height=rowsN*cell*d;const ctx=g.getContext('2d');ctx.scale(d,d);
+ L.forEach((q,i)=>{const x=(i%cols)*cell+cell*.1,y=Math.floor(i/cols)*cell+cell*.1,s=cell*.4;q.forEach((t,j)=>draw(ctx,T[t],x+(j%2)*s,y+(j>>1)*s,s,T[t].col))})}
 legend();
 $('tiles').innerHTML=T.map((t,i)=>'<figure><canvas id="t'+i+'"></canvas><figcaption>'+t.n+'</figcaption></figure>').join('');
 function tiles(){T.forEach((t,i)=>{const c=$('t'+i),W=c.clientWidth,d=devicePixelRatio||1;c.width=c.height=W*d;const x=c.getContext('2d');x.scale(d,d);draw(x,t,0,0,W)})}
