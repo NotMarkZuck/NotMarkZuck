@@ -1,0 +1,129 @@
+"""
+Arc + Line tile grid  (GhPython component, Rhino 7 or 8)
+
+INPUTS (right-click each input on the component to set the type hint):
+    ArcModule    : Geometry, List Access   - your arc tile (the 3 curved bands)
+    LineModule   : Geometry, List Access   - your line tile (the 3 straight bands)
+    Size         : int,   Item Access      - grid size (connect a slider, e.g. 1 to 100)
+    Seed         : int,   Item Access      - change it for a new random pattern
+    ArcMix       : float, Item Access      - 0 = all lines, 1 = all arcs (slider 0.00-1.00, try 0.65)
+    Connected    : bool,  Item Access      - True = bands never break (snake pattern)
+    CellSize     : float, Item Access      - size of one cell (1.0 for 1 inch)
+    ArcCorner    : int,   Item Access      - which corner your arc module curves around
+                                             0 = top-left, 1 = top-right, 2 = bottom-right, 3 = bottom-left
+    LinesHorizontal : bool, Item Access    - True if your line module's bands run left-right
+
+OUTPUTS:
+    Tiles   : all placed tile geometry
+    States  : the state of each cell (0-3 = arc rotated, 4 = lines horizontal, 5 = lines vertical)
+    Cells   : the outline of each grid cell (handy for checking)
+"""
+import random
+import Rhino.Geometry as rg
+
+# ---- defaults so the component works even with empty inputs ----
+if Size is None or Size < 1: Size = 10
+if Seed is None: Seed = 1
+if ArcMix is None: ArcMix = 0.65
+if Connected is None: Connected = True
+if CellSize is None or CellSize <= 0: CellSize = 1.0
+if ArcCorner is None: ArcCorner = 1          # matches the screenshot: arcs curve around the top-right corner
+if LinesHorizontal is None: LinesHorizontal = True
+
+N = int(Size)
+s = float(CellSize)
+
+# Which edges each state has bands touching: [top, right, bottom, left]
+# States 0-3: arc curving around corner 0=TL, 1=TR, 2=BR, 3=BL.  4: lines horizontal.  5: lines vertical.
+OPEN = [
+    [1, 0, 0, 1],
+    [1, 1, 0, 0],
+    [0, 1, 1, 0],
+    [0, 0, 1, 1],
+    [0, 1, 0, 1],
+    [1, 0, 1, 0],
+]
+
+
+def to_unit_cell(geo_list):
+    """Copy the module and move it so its bounding box starts at (0,0,0)."""
+    out = []
+    bbox = rg.BoundingBox.Empty
+    for g in geo_list:
+        if g is None: continue
+        bbox.Union(g.GetBoundingBox(True))
+    move = rg.Transform.Translation(-bbox.Min.X, -bbox.Min.Y, -bbox.Min.Z)
+    for g in geo_list:
+        if g is None: continue
+        d = g.Duplicate()
+        d.Transform(move)
+        out.append(d)
+    return out
+
+
+arc_base = to_unit_cell(ArcModule or [])
+line_base = to_unit_cell(LineModule or [])
+center = rg.Point3d(s / 2.0, s / 2.0, 0)
+
+
+def rotate_ccw(quarters):
+    return rg.Transform.Rotation(quarters * 1.5707963267948966, rg.Vector3d.ZAxis, center)
+
+
+# Build the 6 oriented versions of the modules once.
+# A counter-clockwise quarter turn moves the arc's corner TL->BL->BR->TR, i.e. corner c -> (c - 1) mod 4.
+variants = []
+for state in range(6):
+    if state < 4:
+        k = (ArcCorner - state) % 4
+        src = arc_base
+    else:
+        want_horizontal = (state == 4)
+        k = 0 if want_horizontal == bool(LinesHorizontal) else 1
+        src = line_base
+    xf = rotate_ccw(k)
+    geos = []
+    for g in src:
+        d = g.Duplicate()
+        d.Transform(xf)
+        geos.append(d)
+    variants.append(geos)
+
+
+def pick(options, rnd):
+    weights = [ArcMix if o < 4 else (1.0 - ArcMix) for o in options]
+    total = sum(weights)
+    if total <= 0:
+        return rnd.choice(options)
+    r = rnd.random() * total
+    for o, w in zip(options, weights):
+        r -= w
+        if r <= 0:
+            return o
+    return options[-1]
+
+
+# ---- fill the grid row by row ----
+rnd = random.Random(Seed)
+grid = [[0] * N for _ in range(N)]
+for y in range(N):
+    for x in range(N):
+        options = range(6)
+        if Connected:
+            options = [o for o in options
+                       if (y == 0 or OPEN[o][2] == OPEN[grid[y - 1][x]][0])   # match the tile below
+                       and (x == 0 or OPEN[o][3] == OPEN[grid[y][x - 1]][1])]  # match the tile to the left
+        grid[y][x] = pick(list(options), rnd)
+
+# ---- place geometry ----
+Tiles, States, Cells = [], [], []
+for y in range(N):
+    for x in range(N):
+        st = grid[y][x]
+        States.append(st)
+        move = rg.Transform.Translation(x * s, y * s, 0)
+        for g in variants[st]:
+            d = g.Duplicate()
+            d.Transform(move)
+            Tiles.append(d)
+        Cells.append(rg.Rectangle3d(rg.Plane(rg.Point3d(x * s, y * s, 0), rg.Vector3d.ZAxis), s, s).ToNurbsCurve())
