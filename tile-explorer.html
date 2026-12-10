@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arc and line tile explorer</title>
-<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. Similar to Truchet tiles.">
+<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation, in pastel or neon on black. Similar to Truchet tiles.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: engineering datasheet, exact and calm
@@ -61,7 +61,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 <div class="scroll"><table id="tbl"><thead><tr><th>Grid</th><th>Cells</th><th>Free (6 per cell)</th><th>Connected (exact)</th><th>Connected, digits</th></tr></thead><tbody></tbody></table></div></section>
 
 <section class="band"><h2>Every connected 2 × 2 module</h2>
-<p class="note" id="galn"></p><div class="row" id="leg" style="margin-bottom:14px"></div><canvas id="gal"></canvas></section>
+<p class="note" id="galn"></p><div class="row" style="margin-bottom:10px"><button id="pPas" class="on">Pastel</button><button id="pNeo">Neon</button></div><div class="row" id="leg" style="margin-bottom:14px"></div><canvas id="gal"></canvas></section>
 
 <section class="band"><div class="verdict"><h2>Verdict</h2><p id="ver"></p>
 <p>For Grasshopper, the same logic works. Give each cell a number from 0 to 5 (arc rotated 0, 90, 180 or 270 degrees, or lines horizontal or vertical). Go through the cells row by row and pick a state that matches the open edges above and to the left. That one rule is everything the "Connected" mode does here.</p></div></section>
@@ -131,6 +131,9 @@ function table(){
  $('tbl').tBodies[0].innerHTML=rows.map(r=>'<tr>'+r.map(c=>'<td>'+(typeof c=='number'?c.toLocaleString('en-US'):c)+'</td>').join('')+'</tr>').join('');
  const c3=countCon(3,3),c5=countCon(5,5);
  $('ver').textContent='Your claim holds, and by a huge margin. A single 3 × 3 module already allows '+fmt(c3)+' connected arrangements, and a 5 × 5 module allows '+fmt(c5)+'. Your 100 × 100 field allows roughly 10^'+Math.round(10000*rate).toLocaleString('en-US')+' connected patterns (a 1 followed by about '+Math.round(10000*rate).toLocaleString('en-US')+' zeros), against about 10^80 atoms in the observable universe. You will never run out. The real design work is choosing which ones look good, for example with the arc-and-line mix slider.'}
+const PAL={pastel:['#a9d4f2','#9fdbb5','#ffe48a','#f2c999','#f2a0a0','#a3dce4'],neon:['#00e5ff','#39ff14','#fff01f','#ff9a00','#ff2e88','#b026ff']};let pal='pastel';
+function legend(){$('leg').innerHTML=T.map(t=>'<span style="display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-right:12px"><i style="width:16px;height:16px;background:'+t.col+'"></i>'+t.n+'</span>').join('')}
+function setPal(k){pal=k;T.forEach((t,i)=>t.col=PAL[k][i]);$('pPas').classList.toggle('on',k=='pastel');$('pNeo').classList.toggle('on',k=='neon');$('gal').style.background=k=='neon'?'#07070d':'';legend();gallery()}
 function gallery(){
  const L=[];for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++)for(let d=0;d<6;d++){
   if(T[a].o[1]!=T[b].o[3]||T[c].o[1]!=T[d].o[3]||T[a].o[2]!=T[c].o[0]||T[b].o[2]!=T[d].o[0])continue;L.push([a,b,c,d])}
@@ -138,7 +141,7 @@ function gallery(){
  const g=$('gal'),W=g.clientWidth,cols=Math.max(6,Math.floor(W/64)),cell=W/cols,rowsN=Math.ceil(L.length/cols),d=devicePixelRatio||1;
  g.style.height=rowsN*cell+'px';g.width=W*d;g.height=rowsN*cell*d;const ctx=g.getContext('2d');ctx.scale(d,d);
  L.forEach((q,i)=>{const x=(i%cols)*cell+cell*.1,y=Math.floor(i/cols)*cell+cell*.1,s=cell*.4;q.forEach((t,j)=>draw(ctx,T[t],x+(j%2)*s,y+(j>>1)*s,s,T[t].col))})}
-$('leg').innerHTML=T.map(t=>'<span style="display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-right:12px"><i style="width:16px;height:16px;background:'+t.col+'"></i>'+t.n+'</span>').join('');
+legend();
 $('tiles').innerHTML=T.map((t,i)=>'<figure><canvas id="t'+i+'"></canvas><figcaption>'+t.n+'</figcaption></figure>').join('');
 function tiles(){T.forEach((t,i)=>{const c=$('t'+i),W=c.clientWidth,d=devicePixelRatio||1;c.width=c.height=W*d;const x=c.getContext('2d');x.scale(d,d);draw(x,t,0,0,W)})}
 $('grid').addEventListener('click',e=>{const r=e.target.getBoundingClientRect(),s=r.width/N,x=Math.floor((e.clientX-r.left)/s),y=Math.floor((e.clientY-r.top)/s);if(x<0||y<0||x>=N||y>=N)return;hist.push(G.slice());const i=y*N+x;G[i]=G[i]<4?(G[i]+1)%4:(G[i]==4?5:4);render()});
@@ -146,7 +149,7 @@ $('n').oninput=e=>{N=+e.target.value;$('nv').textContent=N+' × '+N;hist=[];rand
 $('bias').oninput=e=>{bias=e.target.value/100;$('bv').textContent=e.target.value+'% arcs'};
 $('mFree').onclick=()=>{con=false;$('mFree').classList.add('on');$('mCon').classList.remove('on');randomize()};
 $('mCon').onclick=()=>{con=true;$('mCon').classList.add('on');$('mFree').classList.remove('on');randomize()};
-$('rand').onclick=randomize;$('undo').onclick=()=>{if(hist.length){G=hist.pop();render()}};
+$('rand').onclick=randomize;$('pPas').onclick=()=>setPal('pastel');$('pNeo').onclick=()=>setPal('neon');$('undo').onclick=()=>{if(hist.length){G=hist.pop();render()}};
 $('bias').onchange=randomize;
 $('nv').textContent=N+' × '+N;$('bv').textContent='65% arcs';
 randomize();hist=[];table();tiles();gallery();
