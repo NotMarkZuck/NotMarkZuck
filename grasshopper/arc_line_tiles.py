@@ -4,7 +4,9 @@ Arc + Line tile grid  (GhPython component, Rhino 7 or 8)
 INPUTS (right-click each input on the component to set the type hint):
     ArcModule    : Geometry, List Access   - your arc tile (the 3 curved bands)
     LineModule   : Geometry, List Access   - your line tile (the 3 straight bands)
-    Size         : int,   Item Access      - grid size (connect a slider, e.g. 1 to 100)
+    Width        : int,   Item Access      - number of tiles across (slider, e.g. 1 to 100)
+    Height       : int,   Item Access      - number of tiles up (slider, e.g. 1 to 100)
+    (an older 'Size' input still works: it is used for whichever of Width/Height is missing)
     Seed         : int,   Item Access      - change it for a new random pattern
     ArcMix       : float, Item Access      - 0 = all lines, 1 = all arcs (slider 0.00-1.00, try 0.65)
     Connected    : bool,  Item Access      - True = bands never break (snake pattern)
@@ -22,7 +24,17 @@ import random
 import Rhino.Geometry as rg
 
 # ---- defaults so the component works even with empty inputs ----
-if Size is None or Size < 1: Size = 10
+def _get(name):
+    try:
+        return globals()[name]
+    except KeyError:
+        return None
+
+_size = _get('Size')
+if _size is None or _size < 1: _size = 10
+Width, Height = _get('Width'), _get('Height')
+if Width is None or Width < 1: Width = _size
+if Height is None or Height < 1: Height = _size
 if Seed is None: Seed = 1
 if ArcMix is None: ArcMix = 0.65
 if Connected is None: Connected = True
@@ -30,7 +42,7 @@ if CellSize is None or CellSize <= 0: CellSize = 1.0
 if ArcCorner is None: ArcCorner = 1          # matches the screenshot: arcs curve around the top-right corner
 if LinesHorizontal is None: LinesHorizontal = True
 
-N = int(Size)
+NX, NY = int(Width), int(Height)
 s = float(CellSize)
 
 # Which edges each state has bands touching: [top, right, bottom, left]
@@ -141,9 +153,9 @@ def pick(options, rnd):
 
 # ---- fill the grid row by row ----
 rnd = random.Random(Seed)
-grid = [[0] * N for _ in range(N)]
-for y in range(N):
-    for x in range(N):
+grid = [[0] * NX for _ in range(NY)]
+for y in range(NY):
+    for x in range(NX):
         options = range(6)
         if Connected:
             options = [o for o in options
@@ -153,8 +165,8 @@ for y in range(N):
 
 # ---- place geometry ----
 Tiles, States, Cells = [], [], []
-for y in range(N):
-    for x in range(N):
+for y in range(NY):
+    for x in range(NX):
         st = grid[y][x]
         States.append(st)
         move = rg.Transform.Translation(x * s, y * s, 0)
