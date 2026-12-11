@@ -9,7 +9,7 @@ INPUTS (zoom in on the component and use + to add them, then right-click to rena
     LineModule      : List Access  - your line tile pieces
     CellSize        : float  - size of one tile (default 1.0)
     Gap             : float  - space between 2x2 blocks (default 0.5)
-    Columns         : int    - blocks per row (default 36, giving a 36 x 36 square)
+    Columns         : int    - blocks per row (default 48, giving a 48 x 27 rectangle)
     ConnectedOnly   : bool   - False = all 1296, True = only the 82 where every band connects
     ArcCorner       : int    - corner your arc curves around: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left
     LinesHorizontal : bool   - True if your line module runs left-right
@@ -35,7 +35,7 @@ except NameError: Gap = None
 if Gap is None or Gap < 0: Gap = 0.5
 try: Columns
 except NameError: Columns = None
-if Columns is None or Columns < 1: Columns = 36
+if Columns is None or Columns < 1: Columns = 48
 try: ConnectedOnly
 except NameError: ConnectedOnly = None
 if ConnectedOnly is None: ConnectedOnly = False
