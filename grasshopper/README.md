@@ -34,10 +34,14 @@ Everything lives in one file: **`bougainvillea_trees.py`**.
    - Rhino 8: click the **Run** button (▶), then close the editor.
 6. **Wait a second.** The sliders and a **"Tree bases"** box appear and wire themselves in.
    The outputs rename themselves to **tree1, tree2, tree3, web, lines**.
-   A demo of 3 trees shows up at the origin.
-7. **Use your own points.** Right-click the **"Tree bases"** box, choose
-   **Set Multiple Geometries**, click your 3 points in Rhino, and press **Enter**.
-   If you move the points in Rhino later, the trees follow.
+7. **The trees appear on the points in your Rhino model** by themselves. If you add, move or
+   delete a point, the trees follow. If the model has no points yet, demo trees show up
+   around the origin (0,0,0).
+   - Only want *some* of the model's points used? Right-click the **"Tree bases"** box,
+     choose **Set Multiple Geometries**, select just those points, and press **Enter**.
+
+The trees in the viewport are a Grasshopper **preview**. You can't click them in Rhino.
+To turn a tree into a real Rhino object, right-click its output and choose **Bake**.
 
 **Already set up from an earlier version?** Paste the new code into the same component,
 then add the missing inputs and outputs with ⊕: 8 inputs, 5 outputs. The new sliders appear
@@ -82,6 +86,12 @@ line up edge to edge with the same small gap as the generated ones. Don't rotate
 Only move them.
 
 ## If something looks off
+
+- **I don't see anything.** Look at the `out` output of the component and check:
+  - **Tree locations:** where the trees were placed. Zoom there in Rhino.
+  - **Outputs:** what each output received. Each tree should be a mesh with thousands of faces.
+  - Also check that the component isn't greyed out and that Grasshopper's preview is on.
+    The preview buttons are in Grasshopper's top toolbar.
 
 - **The `out` output says the points are not an even triangle.** The trees will overlap a
   little or leave gaps. Move your points so all three distances match the spacing it suggests.

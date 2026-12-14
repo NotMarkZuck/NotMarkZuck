@@ -237,9 +237,13 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
 
     levels = 0 if web <= 2 else (1 if web <= 5 else 2)  # times each rib forks
     n_trunks = int(round(circumference / (2.2 * t)))   # tubes that fit in the base ring
+    crowded = n_trunks < 4
     n_trunks = max(4, min(14, n_trunks))
 
     warnings = []
+    if crowded:
+        warnings.append("Only a few tubes fit in the base ring - make Base diameter bigger "
+                        "or Tube thickness smaller for a fuller trunk.")
     merged = []
     for b in bases:                      # points on top of each other = one tree
         if all(math.hypot(b[0] - q[0], b[1] - q[1]) > 2.0 * t for q in merged):
@@ -682,22 +686,60 @@ def _to_rhino(result, thickness):
         tree_curves.append((line(seg), 0.8 * rad, 1))
     web_curves = [(line(seg), 0.8 * rad, 1) for seg in result["web"]]
 
+    problems = []
+
+    def quick_pipe(c, r, acc):
+        # fast mesh tube (Rhino 7 and newer)
+        try:
+            return rg.Mesh.CreateFromCurvePipe(c, r, 8, acc, rg.MeshPipeCapStyle.Flat, False, None)
+        except Exception as ex:
+            problems.append("fast tubes: %s" % ex)
+        try:
+            return rg.Mesh.CreateFromCurvePipe(c, r, 8, acc, rg.MeshPipeCapStyle.Flat, False)
+        except Exception:
+            return None
+
+    def slow_pipe(c, r):
+        # backup: a NURBS pipe turned into a mesh
+        try:
+            import Rhino
+            doc = Rhino.RhinoDoc.ActiveDoc
+            breps = rg.Brep.CreatePipe(c, r, False, rg.PipeCapMode.Flat, True,
+                                       doc.ModelAbsoluteTolerance, doc.ModelAngleToleranceRadians)
+        except Exception as ex:
+            problems.append("backup tubes: %s" % ex)
+            return []
+        out = []
+        for b in breps or []:
+            try:
+                ms = rg.Mesh.CreateFromBrep(b, rg.MeshingParameters.FastRenderMesh)
+            except Exception:
+                ms = rg.Mesh.CreateFromBrep(b)
+            out.extend(m for m in (ms or []) if m is not None)
+        return out
+
     def pipe(curves):
         mesh = rg.Mesh()
         for c, r, acc in curves:
-            try:
-                m = rg.Mesh.CreateFromCurvePipe(c, r, 8, acc, rg.MeshPipeCapStyle.Flat, False, None)
-            except Exception:
-                m = None
-            if m is not None:
+            m = quick_pipe(c, r, acc)
+            if m is not None and m.Faces.Count > 0:
                 mesh.Append(m)
+        if mesh.Faces.Count == 0 and curves:
+            for c, r, acc in curves:
+                for m in slow_pipe(c, r):
+                    mesh.Append(m)
         mesh.Normals.ComputeNormals()
         mesh.Compact()
         return mesh
 
-    can_pipe = hasattr(rg.Mesh, "CreateFromCurvePipe")     # Rhino 7 and newer
-    tree_mesh = pipe(tree_curves) if can_pipe else None
-    web_mesh = pipe(web_curves) if can_pipe else None
+    tree_mesh = pipe(tree_curves)
+    web_mesh = pipe(web_curves)
+    if tree_mesh.Faces.Count == 0:
+        tree_mesh = None
+        for msg in sorted(set(problems))[:3]:
+            print("PROBLEM making tubes: " + msg)
+    if web_mesh.Faces.Count == 0:
+        web_mesh = None
 
     trees, lines = [], []
     for b in result["bases"]:
@@ -710,7 +752,16 @@ def _to_rhino(result, thickness):
             m = tree_mesh.DuplicateMesh()
             m.Translate(move)
             trees.append(m)
+        else:                                   # no tubes: at least show the centre lines
+            tl = []
+            for c, _, _ in tree_curves:
+                cc = c.DuplicateCurve()
+                cc.Translate(move)
+                tl.append(cc)
+            trees.append(tl)
     lines.extend(c for c, _, _ in web_curves)
+    if web_mesh is None and web_curves:
+        web_mesh = [c for c, _, _ in web_curves]
     return trees, web_mesh, lines
 
 
@@ -726,15 +777,18 @@ def _publish(comp, trees, web, lines):
     data = [[] for _ in range(k)]
     if k:
         tree_slots = [i for i in range(k) if i < 3 or i >= 5]
+        def add(slot, item):
+            if isinstance(item, list):
+                data[slot].extend(item)
+            else:
+                data[slot].append(item)
+
         for idx, item in enumerate(trees):
             if item is None:
                 continue
-            if idx < len(tree_slots):
-                data[tree_slots[idx]].append(item)
-            else:
-                data[tree_slots[-1]].append(item)
+            add(tree_slots[idx] if idx < len(tree_slots) else tree_slots[-1], item)
         if web is not None:
-            data[3 if k > 3 else k - 1].append(web)
+            add(3 if k > 3 else k - 1, web)
         if k > 4:
             data[4] = list(lines)
         if len(trees) > len(tree_slots) or k < 4:
@@ -746,11 +800,76 @@ def _publish(comp, trees, web, lines):
         sticky = sc.sticky
     except Exception:
         sticky = {}
+    report = []
     for param, d in zip(slots, data):
         g[str(param.NickName)] = d
         alias = sticky.get("bougainvillea_alias_" + str(param.InstanceGuid))
         if alias:
             g[alias] = d
+        faces = 0
+        for item in d:
+            try:
+                faces += item.Faces.Count
+            except Exception:
+                pass
+        if faces:
+            report.append("%s: %d mesh (%d faces)" % (param.NickName, len(d), faces))
+        else:
+            report.append("%s: %d items" % (param.NickName, len(d)))
+    return report
+
+
+def _doc_points():
+    """Visible point objects in the Rhino model."""
+    import Rhino
+    pts = []
+    doc = Rhino.RhinoDoc.ActiveDoc
+    for obj in doc.Objects.FindByObjectType(Rhino.DocObjects.ObjectType.Point):
+        try:
+            if obj.IsDeleted or not obj.Visible:
+                continue
+            loc = obj.Geometry.Location
+            pts.append((loc.X, loc.Y, loc.Z))
+        except Exception:
+            pass
+    return pts
+
+
+def _watch_doc_points(comp, active):
+    """While the trees follow the model's points, recompute when a point is
+    added, moved or deleted in Rhino."""
+    import Rhino
+    import Grasshopper
+    import scriptcontext as sc
+    state = sc.sticky.get("bougainvillea_watch")
+    if state is None:
+        state = {"comp": None, "active": False}
+
+        def changed(sender, e):
+            try:
+                obj = getattr(e, "TheObject", None) or getattr(e, "NewRhinoObject", None)
+                if obj is None or obj.ObjectType != Rhino.DocObjects.ObjectType.Point:
+                    return
+                c = state["comp"]
+                if not state["active"] or c is None:
+                    return
+                gh_doc = c.OnPingDocument()
+                if gh_doc is None:
+                    return
+
+                def again(d):
+                    c.ExpireSolution(False)
+                gh_doc.ScheduleSolution(200, Grasshopper.Kernel.GH_Document.GH_ScheduleDelegate(again))
+            except Exception:
+                pass
+
+        state["handler"] = changed
+        sc.sticky["bougainvillea_watch"] = state     # stored first: never hooked up twice
+        Rhino.RhinoDoc.AddRhinoObject += changed
+        Rhino.RhinoDoc.DeleteRhinoObject += changed
+        Rhino.RhinoDoc.ReplaceRhinoObject += changed
+    state["comp"] = comp
+    state["active"] = active
 
 
 def _run_in_grasshopper():
@@ -772,23 +891,43 @@ def _run_in_grasshopper():
         print("Automatic slider setup skipped: %s" % ex)
 
     vals = {}
+    used = []
     for s in SETTINGS:
         role = s[0]
         default = _scaled(s, scale)[1]
-        got = _values(inputs.get(role))
+        param = inputs.get(role)
+        got = _values(param)
         try:
             vals[role] = float(got[0]) if got else float(default)
         except Exception:
             vals[role] = float(default)
+        src = ("input '%s'" % param.NickName) if (param is not None and got) else "default"
+        used.append("%s %g (%s)" % (_label(role), vals[role], src))
 
     pts = [p for p in (_to_point(v) for v in _values(inputs.get("points"))) if p is not None]
+    following_model = False
+    if not pts:
+        try:
+            model_pts = _doc_points()
+        except Exception:
+            model_pts = []
+        if 1 <= len(model_pts) <= 12:
+            pts = model_pts
+            following_model = True
+            print("Using the %d point(s) in your Rhino model as tree bases." % len(pts))
+        elif len(model_pts) > 12:
+            print("Your Rhino model has %d points - too many to guess which are tree bases." % len(model_pts))
+    try:
+        _watch_doc_points(comp, following_model)
+    except Exception:
+        pass
     if not pts:
         side = 236.0 * scale            # about 20 ft apart
         rad = side / math.sqrt(3.0)
         pts = [(rad * math.cos(a), rad * math.sin(a), 0.0)
                for a in (math.pi / 2, math.pi / 2 + TWO_PI / 3, math.pi / 2 + 2 * TWO_PI / 3)]
-        print("No points yet - showing a demo layout at the origin.")
-        print("Right-click 'Tree bases' > Set Multiple Geometries > pick your points in Rhino.")
+        print("No points found - showing demo trees around the origin (0,0,0).")
+        print("Place points in Rhino (Point command) and the trees move to them.")
 
     result = build(pts, vals["diameter"], vals["thickness"], vals["webbiness"],
                    vals["height"] * feet, vals["arch"] * feet, vals["seed"], vals["flare"] * feet)
@@ -801,9 +940,12 @@ def _run_in_grasshopper():
           % (info["spacing"], _unit_abbrev(), info["spacing"] / feet, info["seams"]))
     for w in sorted(set(info["warnings"])):
         print("NOTE: " + w)
-    if not trees:
-        print("This Rhino version can't make mesh pipes: use the 'lines' output with a Pipe component.")
-    _publish(comp, trees, web, lines)
+    report = _publish(comp, trees, web, lines)
+    print("")
+    print("Tree locations: " + ", ".join("(%.0f, %.0f, %.0f)" % b for b in result["bases"]))
+    print("Outputs: " + " | ".join(report))
+    print("Values used: " + "; ".join(used))
+    print("(This is a preview. Right-click an output > Bake to make real Rhino objects.)")
 
 
 if "ghenv" in globals():
