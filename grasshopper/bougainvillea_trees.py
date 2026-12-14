@@ -902,6 +902,13 @@ def _run_in_grasshopper():
         except Exception:
             vals[role] = float(default)
         src = ("input '%s'" % param.NickName) if (param is not None and got) else "default"
+        try:
+            if param is not None and param.SourceCount > 1:
+                print("NOTE: input '%s' has %d wires going into it - only the first is used. "
+                      "Delete the extra slider (it may be hidden behind another one)."
+                      % (param.NickName, param.SourceCount))
+        except Exception:
+            pass
         used.append("%s %g (%s)" % (_label(role), vals[role], src))
 
     pts = [p for p in (_to_point(v) for v in _values(inputs.get("points"))) if p is not None]
