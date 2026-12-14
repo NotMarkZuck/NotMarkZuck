@@ -1,12 +1,13 @@
 # Bougainvillea Trees: Grasshopper script
 
 This script makes steel-tube "trees" like the bougainvillea trellises at Soundscape
-Park in Miami Beach. Each tree is a straight bundle of tubes. From the
-**flare start** height up, the tubes spread out, fork, and are tied together
-with short cross pieces.
+Park in Miami Beach. Each tree is a bundle of tubes that rises from the ground
+and spreads out in one smooth curve. The tubes fork and are tied together with
+short cross pieces.
 
 - **Every tree is an identical copy** of one design.
-- **The canopy is a rounded hexagon,** so copies set side by side in a triangle fit edge to edge.
+- **Seen from above, each canopy is a rounded triangle:** a round outer edge plus two flat
+  sides. Each tree is turned so its flat sides face the other two, so 3 trees fit together.
 - **Each tree has its own output,** and so does the web that ties the trees together.
   You can preview or bake each one on its own.
 
@@ -24,9 +25,9 @@ Everything lives in one file: **`bougainvillea_trees.py`**.
 3. **Add a Python component.** Double-click on the empty grey canvas and type `python`:
    - Rhino 8: pick **Python 3 Script**
    - Rhino 7: pick **GhPython Script**
-4. **Give it 9 inputs and 5 outputs.** Zoom in on the component with the scroll wheel until
+4. **Give it 10 inputs and 5 outputs.** Zoom in on the component with the scroll wheel until
    you see small **⊕ / ⊖** signs.
-   - Click **⊕** on the **left** side until there are **9 inputs**.
+   - Click **⊕** on the **left** side until there are **10 inputs**.
    - Click **⊕** on the **right** side until there are **5 outputs** (not counting `out`).
 5. **Paste the code.** Double-click the component to open the editor. Press Ctrl+A, delete,
    and paste the whole contents of `bougainvillea_trees.py`.
@@ -44,8 +45,9 @@ The trees in the viewport are a Grasshopper **preview**. You can't click them in
 To turn a tree into a real Rhino object, right-click its output and choose **Bake**.
 
 **Already set up from an earlier version?** Paste the new code into the same component,
-then add the missing inputs and outputs with ⊕: 9 inputs, 5 outputs. The new sliders appear
-on their own, and the old "Canopy spread" slider is swapped for "Arch depth".
+then add the missing inputs and outputs with ⊕: 10 inputs, 5 outputs. The new sliders appear
+on their own. Old sliders are swapped for new ones: "Canopy spread" becomes "Arch depth",
+and "Flare start (ft)" becomes "Flare (1-10)".
 
 ## The sliders
 
@@ -55,10 +57,11 @@ on their own, and the old "Canopy spread" slider is swapped for "Arch depth".
 | **Tube thickness** | file units (in) | Diameter of the steel tubes. |
 | **Webbiness (1-10)** | – | 1 = a few plain ribs. Around 3 the ribs start to fork. Higher = more forks and cross pieces. |
 | **Height** | feet | Total height of the trees (to the highest points of the canopy). |
-| **Arch depth** | feet | How far the middle of each canopy edge dips below the corners. 0 = flat top. |
+| **Arch depth** | feet | How far the middle of each flat side dips below the round outer edge. 0 = flat top. |
 | **Variation (seed)** | – | A different random version of the same design. All trees still match. |
 | **Tree spacing** | feet | Centre-to-centre distance between trees when no points are connected. The canopies resize so they always meet. |
-| **Flare start** | feet | Height where the tubes stop going straight up and start to spread out. Low = gradual cone. High = sudden, umbrella-like flare. It's set in feet, so it stays put when you change the height. |
+| **Flare (1-10)** | – | How suddenly the tubes spread out. The curve is always smooth from the ground up. 1 = gradual, like a cone. 10 = the tubes stay close together most of the way up, then spread out suddenly, like a trumpet. |
+| **Top ring circumference** | feet | Distance around the big top ring of one tree. Bigger = the round outer edge reaches further out. The flat sides stay where the trees meet. If it's too small to reach the other trees, the smallest size that does is used. |
 
 ## The outputs
 
@@ -81,10 +84,9 @@ The trees fit together when their centres are an **equal-sided triangle**, space
 **tree spacing**. The component's `out` output prints the spacing, for example
 `Tree spacing (centre to centre): 236.0 in = 19.67 ft`.
 
-When you copy a baked tree in Rhino, move it by that distance, in the same direction one of
-your trees sits from another (or that direction turned by 60°, 120° and so on). Copies then
-line up edge to edge with the same small gap as the generated ones. Don't rotate the copies.
-Only move them.
+Each tree's flat sides face the centre of the triangle. To make a copy by hand, use Rhino's
+**Rotate** with **Copy=Yes**, turning the baked tree by **120°** around the centre of the
+triangle. Do it twice and you have all 3 trees, fitting together like the generated ones.
 
 ## If something looks off
 
@@ -106,8 +108,9 @@ Only move them.
   5. height (ft): `6<18<40`
   6. arch depth (ft): `0<2<8`
   7. seed: `0<7<100`
-  8. flare start (ft): `0<6<30`
+  8. flare (1-10): `1<3<10`
   9. tree spacing (ft): `8<20<50`
+  10. top ring circumference (ft): `20<76<300`
 - **Outputs didn't rename.** That's fine: they still work by order (1st = tree1,
   2nd = tree2, 3rd = tree3, 4th = web, 5th = lines). You can rename them yourself by
   right-clicking an output and typing in the top box.

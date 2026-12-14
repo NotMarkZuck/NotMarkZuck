@@ -3,18 +3,19 @@
 BOUGAINVILLEA TREES  -  Grasshopper Python script
 ==================================================
 Makes web-like "trees" of steel tubes (like the trellises at Soundscape Park,
-Miami Beach). Each tree is a straight bundle of tubes that, from the "flare
-start" height up, spreads out, forks into more branches and is tied together
+Miami Beach). Each tree is a bundle of tubes that rises from the ground and
+spreads out in one smooth curve, forks into more branches and is tied together
 with short cross pieces.
 
-All trees are IDENTICAL copies of one design. The canopy is a rounded hexagon,
-so copies set side by side in a triangle fit edge to edge. The web that ties
+All trees are IDENTICAL copies of one design. Seen from above each canopy is
+a rounded triangle: a round outer edge plus two flat sides. Each copy is turned
+so its flat sides face the other two trees, so 3 copies fit together. The web that ties
 neighbouring trees together is a separate output.
 
 HOW TO USE (short version, see the README for the full steps):
   1. Put a Python script component on the Grasshopper canvas
      (Rhino 7: "GhPython Script" / Rhino 8: "Python 3 Script").
-  2. Zoom in on it. Click the small (+) on the LEFT until it has 9 inputs,
+  2. Zoom in on it. Click the small (+) on the LEFT until it has 10 inputs,
      and the (+) on the RIGHT until it has 5 outputs (plus "out").
   3. Double-click it, delete what is there, paste this whole file, close.
   4. Sliders appear by themselves. Right-click the "Tree bases" box, choose
@@ -29,8 +30,9 @@ INPUTS (in this order; names are optional, the order is what counts):
   4  height     total height, in FEET
   5  arch       how far the middle of each canopy edge dips, in FEET
   6  seed       change it to get a different random variation
-  7  flare      height where the tubes start to spread out, in FEET
+  7  flare      how suddenly the tubes spread out: 1 = gradual, 10 = sudden
   8  spacing    tree spacing in FEET, used when no points are connected
+  9  top        distance around the big top ring of ONE tree, in FEET
 
 OUTPUTS (in this order):
   tree1, tree2, tree3   each tree on its own (one mesh each, ready to bake)
@@ -49,10 +51,14 @@ import random
 
 TWO_PI = 2.0 * math.pi
 
-# Above the flare start the tubes spread out like a cone that curves a little:
-# radius grows like v^FLARE_P (v = 0 at the flare start, 1 at the canopy edge).
-# 1.0 would be a straight cone with a kink; higher = more trumpet-like.
-FLARE_P = 1.35
+
+def _flare_power(flare):
+    """Flare slider 1..10 -> curve power. The tubes go up in one smooth curve
+    and their distance from the centre grows like u^power (u = 0 at the ground,
+    1 at the top ring). 1 = a straight cone (gradual); higher = they stay close
+    together longer and then spread out suddenly, like a trumpet."""
+    f = max(1.0, min(10.0, float(flare)))
+    return 1.0 + 0.5 * (f - 1.0)
 
 # Slider settings.
 #   units "model": written in INCHES here, converted to your file's units
@@ -66,8 +72,9 @@ SETTINGS = [
     ("height",    6.0,  18.0,    40.0,  1,        False,    "feet"),
     ("arch",      0.0,  2.0,     8.0,   1,        False,    "feet"),
     ("seed",      0,    7,       100,   0,        True,     "none"),
-    ("flare",     0.0,  6.0,     30.0,  1,        False,    "feet"),
+    ("flare",     1.0,  3.0,     10.0,  1,        False,    "none"),
     ("spacing",   8.0,  20.0,    50.0,  1,        False,    "feet"),
+    ("top",       20.0, 76.0,    300.0, 1,        False,    "feet"),
 ]
 
 SLIDER_LABELS = {
@@ -77,11 +84,13 @@ SLIDER_LABELS = {
     "height": "Height (ft)",
     "arch": "Arch depth (ft)",
     "seed": "Variation (seed)",
-    "flare": "Flare start (ft)",
+    "flare": "Flare (1-10)",
     "spacing": "Tree spacing (ft)",
+    "top": "Top ring circumference (ft)",
 }
 # Sliders made by earlier versions of this script: replaced automatically
-OLD_SLIDER_LABELS = {"diameter": "Base circumference", "height": "Height", "arch": "Canopy spread"}
+OLD_SLIDER_LABELS = {"diameter": "Base circumference", "height": "Height", "arch": "Canopy spread",
+                     "flare": "Flare start (ft)"}
 
 # Outputs, by position (the "out" text output is skipped)
 OUTPUT_NAMES = ["tree1", "tree2", "tree3", "web", "lines"]
@@ -133,32 +142,56 @@ class _Branch(object):
 
 
 class _Tree(object):
-    """The one tree design. It is built once at the origin and copied to every
-    point. Its canopy is a rounded hexagon, so copies fit side by side."""
+    """The one tree design, built once at the origin and copied to every point.
+    Seen from above it is a rounded triangle: a round outer edge and two flat
+    sides that face the two neighbouring trees. In this 'local' drawing the
+    flat sides face -30 and +30 degrees; each copy is turned so they face its
+    neighbours, so three copies in an equal-sided triangle fit together."""
 
-    def __init__(self, r0, height, apothem, psi, dip, thickness, zf, uf, rng):
+    SIDES = (-math.pi / 6.0, math.pi / 6.0)
+
+    def __init__(self, r0, height, apothem, rbase, dip, thickness, power, rng):
         self.r0 = r0
         self.H = height
-        self.zf = zf                    # height where the tubes start to spread
-        self.uf = uf                    # same point, as a share of a rib's length
-        self.a = apothem                # centre to the middle of a flat side
-        self.psi = psi                  # direction the first flat side faces
-        self.dip = dip                  # how far the middle of a side sags
+        self.power = power              # how suddenly the tubes spread (see _flare_power)
+        self.a = apothem                # centre to a flat side
+        self.rbase = rbase              # radius of the round outer edge
+        self.dip = dip                  # how far the middle of a flat side sags
         self.t = thickness
-        self.ks = 0.06 * apothem        # how rounded the corners are
+        self.ph1 = rng.uniform(0.0, TWO_PI)
+        self.ph2 = rng.uniform(0.0, TWO_PI)
         self.twist = rng.uniform(-0.3, 0.3)
         self.rot = rng.uniform(0.0, TWO_PI)
         self.nodes = []
-        self.rim = []                   # list of (theta, point, side number)
-        self.rc = max(self.rend(psi + math.pi / 6.0)[0], 1.0001 * apothem)
+        self.rim = []                   # list of (theta, point, label)
+        self.set_size(rbase)
+
+    def set_size(self, rbase):
+        self.rbase = rbase
+        self.ks = 0.07 * rbase                              # how rounded the corners are
+        self.rc = max(0.92 * rbase, 1.02 * self.a + self.t)  # where the sag starts
+
+    def perimeter(self, steps=360):
+        """Distance around the top ring, measured in plan."""
+        pts = []
+        for q in range(steps):
+            th = TWO_PI * q / float(steps)
+            r = self.rend(th)[0]
+            pts.append((r * math.cos(th), r * math.sin(th)))
+        return sum(math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1])
+                   for q in range(steps))
+
+    def rfree(self, th):
+        wob = 0.6 * math.sin(2.0 * th + self.ph1) + 0.4 * math.sin(3.0 * th + self.ph2)
+        return self.rbase * (1.0 + 0.08 * wob)
 
     def rend(self, th):
-        """Distance from the centre to the canopy edge in direction th,
-        and which of the 6 sides that is."""
-        vals = []
-        labels = []
-        for k in range(6):
-            cs = math.cos(th - self.psi - k * math.pi / 3.0)
+        """Distance from the centre to the canopy edge in direction th, and a
+        label: -1 for the round edge, 0 or 1 for the two flat sides."""
+        vals = [self.rfree(th)]
+        labels = [-1]
+        for k, side in enumerate(self.SIDES):
+            cs = math.cos(th - side)
             if cs > 0.02:
                 vals.append(self.a / cs)
                 labels.append(k)
@@ -171,7 +204,7 @@ class _Tree(object):
         return max(r, self.r0 + 2.0 * self.t), lab
 
     def zrim(self, r):
-        """Corners are at full height, the middle of each side sags by 'dip'."""
+        """The round edge is at full height, the middle of each flat side sags by 'dip'."""
         f = (self.rc - r) / (self.rc - self.a)
         f = max(0.0, min(1.0, f))
         return self.H - self.dip * f
@@ -182,13 +215,9 @@ class _Tree(object):
 
     def rib_point(self, node, u):
         th = node.theta(u) + self.twist * u
-        if self.uf > 0.0 and u <= self.uf:     # straight trunk
-            z = self.zf * u / self.uf
-            return (self.r0 * math.cos(th), self.r0 * math.sin(th), z)
         r_end, _ = self.rend(th)
-        v = (u - self.uf) / (1.0 - self.uf)
-        r = self.r0 + (r_end - self.r0) * (v ** FLARE_P)
-        z = self.zf + (self.zrim(r_end) - self.zf) * v
+        r = self.r0 + (r_end - self.r0) * (u ** self.power)   # one smooth curve
+        z = self.zrim(r_end) * u
         return (r * math.cos(th), r * math.sin(th), z)
 
 
@@ -221,14 +250,15 @@ def _mst(bases):
     return edges
 
 
-def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
+def build(bases, diameter, thickness, webbiness, height, arch, seed, flare, top=None):
     """All lengths in model units. diameter = outside edge of one base tube to
        the outside edge of the opposite one. arch = how far the middle of each
-       canopy side sags below the corners. flare = height where the tubes
-       start to spread out.
+       flat side sags. flare = 1 (gradual) .. 10 (sudden). top = distance
+       around the top ring of one tree (None = automatic).
        Returns a dict:
          tree   one tree at the origin: ribs, rim, rungs (lists of polylines)
          bases  where the copies go
+         turns  how far each copy is turned (radians, around its base point)
          web    the pieces that connect neighbouring trees (world coordinates)
          info   numbers and notes"""
     rng = random.Random(int(seed) * 7919 + 13)
@@ -257,46 +287,93 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
     bases = merged
     n = len(bases)
 
-    # --- spacing and direction of the layout -> size and turn of the hexagon
+    # --- spacing of the layout and which way each copy is turned
     edges = _mst(bases)
     if edges:
         W = sum(e[2] for e in edges) / float(len(edges))
-        sx = sy = 0.0
-        for (i, j, d) in edges:
-            phi = math.atan2(bases[j][1] - bases[i][1], bases[j][0] - bases[i][0])
-            sx += math.cos(6.0 * phi)
-            sy += math.sin(6.0 * phi)
-        psi = math.atan2(sy, sx) / 6.0
     else:
         W = 1.1 * H
-        psi = 0.0
     gap = min(0.25 * W, max(3.5 * t, 0.025 * W))
     apothem = 0.5 * (W - gap)
     if apothem < r0 + 4.0 * t:
         warnings.append("The points are too close together for trees this wide at the base.")
         apothem = r0 + 4.0 * t
+    rbase = max(1.3 * 0.5 * W, apothem + 2.0 * t)      # changed below to match 'top'
+
+    # the flat sides face the middle of the group
+    if n >= 3:
+        gx = sum(b[0] for b in bases) / float(n)
+        gy = sum(b[1] for b in bases) / float(n)
+        turns = [math.atan2(gy - b[1], gx - b[0]) for b in bases]
+    elif n == 2:
+        phi = math.atan2(bases[1][1] - bases[0][1], bases[1][0] - bases[0][0])
+        turns = [phi + _Tree.SIDES[1], phi + math.pi + _Tree.SIDES[1]]
+    else:
+        turns = [0.0] * n
+
+    def facing_side(i, phi):
+        """Which flat side of tree i faces direction phi, and how far off it is."""
+        best = None
+        for k, side in enumerate(_Tree.SIDES):
+            off = abs(_wrap(phi - turns[i] - side))
+            if best is None or off < best[1]:
+                best = (k, off)
+        return best
 
     fits = True
+    if n > 3:
+        fits = False
+        warnings.append("These trees are made to fit in groups of 3 (each has 2 flat sides).")
     for (i, j, d) in edges:
         phi = math.atan2(bases[j][1] - bases[i][1], bases[j][0] - bases[i][0])
-        off = abs(_wrap(6.0 * (phi - psi))) / 6.0
-        if abs(d - W) > 0.03 * W or off > math.radians(3.0):
+        if (abs(d - W) > 0.03 * W or facing_side(i, phi)[1] > math.radians(3.0)
+                or facing_side(j, phi + math.pi)[1] > math.radians(3.0)):
             fits = False
-    if not fits:
+    if n == 3 and fits:
+        d3 = math.hypot(bases[0][0] - bases[2][0], bases[0][1] - bases[2][1])
+        d3 = min(d3, math.hypot(bases[1][0] - bases[2][0], bases[1][1] - bases[2][1]),
+                 math.hypot(bases[0][0] - bases[1][0], bases[0][1] - bases[1][1]))
+        fits = abs(d3 - W) < 0.03 * W
+    if not fits and n <= 3:
         warnings.append("The points are not an even triangle, so the copies don't line up exactly. "
                         "For a perfect fit, put each point %.1f apart (equal-sided triangle)." % W)
 
-    # --- where the trunk stops and the spreading starts
-    zf = max(0.0, min(float(flare), 0.85 * (H - dip)))
-    if float(flare) > zf + 1e-9:
-        warnings.append("Flare start is limited to just below the top of the canopy.")
-    spread_len = 1.03 * math.hypot(H - 0.5 * dip - zf, 1.05 * apothem - r0)
-    uf = zf / (zf + spread_len)          # trunk's share of each rib (0 = spreads from the ground)
-    fork_w = max(0.04, 0.25 * (1.0 - uf))
+    # --- how suddenly the tubes spread out
+    power = _flare_power(flare)
+    fork_w = 0.25
 
     # --- the one tree, built at the origin
-    tr = _Tree(r0, H, apothem, psi, dip, t, zf, uf, rng)
+    tr = _Tree(r0, H, apothem, rbase, dip, t, power, rng)
     ribs, rungs = [], []
+
+    # --- size of the top ring: find the round edge that gives the asked circumference
+    r_min = apothem / 0.9 + t            # smaller than this and the flat sides disappear
+    r_max = 6.0 * apothem + 10.0 * t
+    tr.set_size(r_min)
+    c_min = tr.perimeter()
+    tr.set_size(r_max)
+    c_max = tr.perimeter()
+    if top is None or float(top) <= 0.0:
+        tr.set_size(rbase)
+    elif float(top) <= c_min:
+        tr.set_size(r_min)
+        warnings.append("Top ring circumference is too small to reach the other trees, "
+                        "so the smallest one that does is used (see 'Top ring' above).")
+    elif float(top) >= c_max:
+        tr.set_size(r_max)
+        warnings.append("Top ring circumference is limited to about 6 times the tree spacing.")
+    else:
+        lo_r, hi_r = r_min, r_max
+        for _ in range(40):
+            mid_r = 0.5 * (lo_r + hi_r)
+            tr.set_size(mid_r)
+            if tr.perimeter() < float(top):
+                lo_r = mid_r
+            else:
+                hi_r = mid_r
+        tr.set_size(0.5 * (lo_r + hi_r))
+    rbase = tr.rbase
+    top_circ = tr.perimeter()
 
     S = TWO_PI / n_trunks
     cuts = [tr.rot + k * S + rng.uniform(-0.12, 0.12) * S for k in range(n_trunks)]
@@ -306,9 +383,9 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
         if depth >= levels:
             node.u1 = 1.0
             return
-        # forks happen in the spreading part, not in the straight trunk
+        # forks happen once the tubes have started to spread out
         frac = 0.08 + 0.55 * (depth + 0.5) / levels + rng.uniform(-0.04, 0.04)
-        u_fork = uf + (1.0 - uf) * frac
+        u_fork = max(frac, 0.01) ** (1.0 / power)
         u_fork = min(max(u_fork, node.u0 + 0.4 * fork_w), 0.92)
         node.u1 = u_fork
         mid = node.center + rng.uniform(-0.12, 0.12) * (node.hi - node.lo)
@@ -336,7 +413,7 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
 
     rows = int(round(3 + 1.5 * web))
     p_rung = 0.45 + 0.05 * web
-    u_lo = uf + 0.03 if uf > 0.0 else 0.16     # the straight trunk is too tight for cross pieces
+    u_lo = max(0.16, 0.06 ** (1.0 / power))   # the tight bottom part has no cross pieces
     u_hi = 0.985
     row_h = (u_hi - u_lo) / rows
     order = sorted(tr.nodes, key=lambda nd: nd.center)
@@ -369,21 +446,24 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
     stitches = []
     seams = 0
 
-    def moved(p, base):
-        return (p[0] + base[0], p[1] + base[1], p[2] + base[2])
+    def place(p, i):
+        """Point of the local tree -> where it sits in copy i."""
+        c, sn = math.cos(turns[i]), math.sin(turns[i])
+        b = bases[i]
+        return (b[0] + c * p[0] - sn * p[1], b[1] + sn * p[0] + c * p[1], b[2] + p[2])
 
     for i in range(n):
         for j in range(i + 1, n):
             bi, bj = bases[i], bases[j]
             d = math.hypot(bj[0] - bi[0], bj[1] - bi[1])
             phi = math.atan2(bj[1] - bi[1], bj[0] - bi[0])
-            side = int(round((phi - psi) / (math.pi / 3.0))) % 6
-            phi_i = psi + side * math.pi / 3.0
-            if not (0.7 * W < d < 1.35 * W) or abs(_wrap(phi - phi_i)) > math.radians(15.0):
+            ki, offi = facing_side(i, phi)
+            kj, offj = facing_side(j, phi + math.pi)
+            if not (0.7 * W < d < 1.35 * W) or offi > math.radians(15.0) or offj > math.radians(15.0):
                 continue                     # not next to each other
-            side_j = (side + 3) % 6
-            si = [(th, moved(p, bi)) for (th, p, lab) in tr.rim if lab == side]
-            sj = [(th, moved(p, bj)) for (th, p, lab) in tr.rim if lab == side_j]
+            # rim samples on the facing sides, as (angle in the world, point in the world)
+            si = [(th + turns[i], place(p, i)) for (th, p, lab) in tr.rim if lab == ki]
+            sj = [(th + turns[j], place(p, j)) for (th, p, lab) in tr.rim if lab == kj]
             if len(si) < 2 or len(sj) < 2:
                 continue
             mx = 0.5 * (bi[0] + bj[0])
@@ -398,7 +478,9 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
             if hi - lo < 0.25 * cell:
                 continue
 
-            def rim_at(base, samples, phi_side, target):
+            def rim_at(idx, samples, phi_side, target):
+                def world(angle):
+                    return place(tr.boundary_point(angle - turns[idx])[0], idx)
                 ss = sorted([(_wrap(th - phi_side), tau(p)) for th, p in samples])
                 best = None
                 for q in range(len(ss) - 1):
@@ -409,21 +491,21 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
                         break
                 if best is None:
                     a = min(ss, key=lambda e: abs(e[1] - target))[0]
-                    return moved(tr.boundary_point(phi_side + a)[0], base)
+                    return world(phi_side + a)
                 a0, a1, t0 = best
                 for _ in range(30):
                     am = 0.5 * (a0 + a1)
-                    tm = tau(moved(tr.boundary_point(phi_side + am)[0], base))
+                    tm = tau(world(phi_side + am))
                     if (t0 - target) * (tm - target) <= 0.0:
                         a1 = am
                     else:
                         a0, t0 = am, tm
-                return moved(tr.boundary_point(phi_side + 0.5 * (a0 + a1))[0], base)
+                return world(phi_side + 0.5 * (a0 + a1))
 
             K = max(1, int(round((hi - lo) / cell)))
             step = (hi - lo) / K
-            A = [rim_at(bi, si, phi_i, lo + step * k) for k in range(K + 1)]
-            B = [rim_at(bj, sj, phi_i + math.pi, lo + step * (k + 0.5)) for k in range(K)]
+            A = [rim_at(i, si, phi, lo + step * k) for k in range(K + 1)]
+            B = [rim_at(j, sj, phi + math.pi, lo + step * (k + 0.5)) for k in range(K)]
             for k in range(K):
                 for seg in ((A[k], B[k]), (B[k], A[k + 1])):
                     if _dist(seg[0], seg[1]) > 0.5 * t:
@@ -440,22 +522,24 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
         "rungs": len(rungs),
         "seams": seams,
         "spacing": W,
-        "flare_start": zf,
+        "flare_power": power,
+        "top_circumference": top_circ,
         "fits": fits,
         "warnings": warnings,
     }
     return {"tree": {"ribs": ribs, "rim": rim, "rungs": rungs},
-            "bases": bases, "web": stitches, "info": info}
+            "bases": bases, "turns": turns, "web": stitches, "info": info}
 
 
 # ---------------------------------------------------------------------------
 #  GRASSHOPPER PART
 # ---------------------------------------------------------------------------
 
-ROLE_ORDER = ["points", "diameter", "thickness", "webbiness", "height", "arch", "seed", "flare", "spacing"]
+ROLE_ORDER = ["points", "diameter", "thickness", "webbiness", "height", "arch", "seed", "flare", "spacing",
+              "top"]
 ROLE_KEYS = {
     "points": ["point", "pts", "location", "bases"],
-    "diameter": ["diam", "circ", "girth", "trunk"],
+    "diameter": ["diam", "girth", "trunk", "basecirc"],
     "thickness": ["thick", "tube", "pipe"],
     "webbiness": ["web", "dens"],
     "height": ["height", "tall"],
@@ -463,6 +547,7 @@ ROLE_KEYS = {
     "seed": ["seed", "random", "vari"],
     "flare": ["flare"],
     "spacing": ["spac", "apart", "distance"],
+    "top": ["top", "ring", "outer"],
 }
 
 
@@ -590,7 +675,7 @@ def _auto_setup(comp, inputs, scale):
 
     todo = []       # (role, param, old slider to replace or None)
     for role, param in inputs.items():
-        key = "bougainvillea_setup_v3_" + str(param.InstanceGuid)
+        key = "bougainvillea_setup_v4_" + str(param.InstanceGuid)
         if sc.sticky.get(key):
             continue
         sc.sticky[key] = True
@@ -747,22 +832,21 @@ def _to_rhino(result, thickness):
         web_mesh = None
 
     trees, lines = [], []
-    for b in result["bases"]:
+    for b, turn in zip(result["bases"], result["turns"]):
         move = rg.Vector3d(b[0], b[1], b[2])
+        tl = []
         for c, _, _ in tree_curves:
             cc = c.DuplicateCurve()
+            cc.Rotate(turn, rg.Vector3d.ZAxis, rg.Point3d.Origin)
             cc.Translate(move)
-            lines.append(cc)
+            tl.append(cc)
+        lines.extend(tl)
         if tree_mesh is not None:
             m = tree_mesh.DuplicateMesh()
+            m.Rotate(turn, rg.Vector3d.ZAxis, rg.Point3d.Origin)
             m.Translate(move)
             trees.append(m)
         else:                                   # no tubes: at least show the centre lines
-            tl = []
-            for c, _, _ in tree_curves:
-                cc = c.DuplicateCurve()
-                cc.Translate(move)
-                tl.append(cc)
             trees.append(tl)
     lines.extend(c for c, _, _ in web_curves)
     if web_mesh is None and web_curves:
@@ -915,7 +999,8 @@ def _run_in_grasshopper():
               % vals["spacing"])
 
     result = build(pts, vals["diameter"], vals["thickness"], vals["webbiness"],
-                   vals["height"] * feet, vals["arch"] * feet, vals["seed"], vals["flare"] * feet)
+                   vals["height"] * feet, vals["arch"] * feet, vals["seed"], vals["flare"],
+                   vals["top"] * feet)
     trees, web, lines = _to_rhino(result, vals["thickness"])
 
     info = result["info"]
@@ -923,6 +1008,7 @@ def _run_in_grasshopper():
           % (info["trees"], info["trunk_tubes"], info["tips_per_tree"], info["rungs"]))
     print("Tree spacing (centre to centre): %.1f %s = %.2f ft | %d connections between trees"
           % (info["spacing"], _unit_abbrev(), info["spacing"] / feet, info["seams"]))
+    print("Top ring of each tree: %.1f ft around" % (info["top_circumference"] / feet))
     for w in sorted(set(info["warnings"])):
         print("NOTE: " + w)
     report = _publish(comp, trees, web, lines)
