@@ -30,6 +30,7 @@ INPUTS (in this order; names are optional, the order is what counts):
   5  arch       how far the middle of each canopy edge dips, in FEET
   6  seed       change it to get a different random variation
   7  flare      height where the tubes start to spread out, in FEET
+  8  spacing    tree spacing in FEET, used when no points are connected
 
 OUTPUTS (in this order):
   tree1, tree2, tree3   each tree on its own (one mesh each, ready to bake)
@@ -37,8 +38,9 @@ OUTPUTS (in this order):
   lines                 centre lines of everything (for the "Pipe" component)
   more outputs          tree4, tree5 ... if you place more points
 
-The tree spacing comes from your points. For a perfect fit, place them as an
-equal-sided triangle; the "out" output says the spacing.
+Points are optional. With nothing in "Tree bases", 3 trees are placed in a
+perfect equal-sided triangle at the origin, "Tree spacing" apart. With points,
+the spacing comes from the points (best as an equal-sided triangle).
 Works in Rhino 7 and Rhino 8 (IronPython 2 or Python 3).
 """
 
@@ -65,6 +67,7 @@ SETTINGS = [
     ("arch",      0.0,  2.0,     8.0,   1,        False,    "feet"),
     ("seed",      0,    7,       100,   0,        True,     "none"),
     ("flare",     0.0,  6.0,     30.0,  1,        False,    "feet"),
+    ("spacing",   8.0,  20.0,    50.0,  1,        False,    "feet"),
 ]
 
 SLIDER_LABELS = {
@@ -75,6 +78,7 @@ SLIDER_LABELS = {
     "arch": "Arch depth (ft)",
     "seed": "Variation (seed)",
     "flare": "Flare start (ft)",
+    "spacing": "Tree spacing (ft)",
 }
 # Sliders made by earlier versions of this script: replaced automatically
 OLD_SLIDER_LABELS = {"diameter": "Base circumference", "height": "Height", "arch": "Canopy spread"}
@@ -448,7 +452,7 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare):
 #  GRASSHOPPER PART
 # ---------------------------------------------------------------------------
 
-ROLE_ORDER = ["points", "diameter", "thickness", "webbiness", "height", "arch", "seed", "flare"]
+ROLE_ORDER = ["points", "diameter", "thickness", "webbiness", "height", "arch", "seed", "flare", "spacing"]
 ROLE_KEYS = {
     "points": ["point", "pts", "location", "bases"],
     "diameter": ["diam", "circ", "girth", "trunk"],
@@ -458,6 +462,7 @@ ROLE_KEYS = {
     "arch": ["arch", "dip", "sag", "spread", "canopy"],
     "seed": ["seed", "random", "vari"],
     "flare": ["flare"],
+    "spacing": ["spac", "apart", "distance"],
 }
 
 
@@ -819,25 +824,9 @@ def _publish(comp, trees, web, lines):
     return report
 
 
-def _doc_points():
-    """Visible point objects in the Rhino model."""
-    import Rhino
-    pts = []
-    doc = Rhino.RhinoDoc.ActiveDoc
-    for obj in doc.Objects.FindByObjectType(Rhino.DocObjects.ObjectType.Point):
-        try:
-            if obj.IsDeleted or not obj.Visible:
-                continue
-            loc = obj.Geometry.Location
-            pts.append((loc.X, loc.Y, loc.Z))
-        except Exception:
-            pass
-    return pts
-
-
 def _watch_doc_points(comp, active):
-    """While the trees follow the model's points, recompute when a point is
-    added, moved or deleted in Rhino."""
+    """An older version followed the model's points live; this keeps that
+    switched off (it is only called with active=False now)."""
     import Rhino
     import Grasshopper
     import scriptcontext as sc
@@ -912,29 +901,18 @@ def _run_in_grasshopper():
         used.append("%s %g (%s)" % (_label(role), vals[role], src))
 
     pts = [p for p in (_to_point(v) for v in _values(inputs.get("points"))) if p is not None]
-    following_model = False
-    if not pts:
-        try:
-            model_pts = _doc_points()
-        except Exception:
-            model_pts = []
-        if 1 <= len(model_pts) <= 12:
-            pts = model_pts
-            following_model = True
-            print("Using the %d point(s) in your Rhino model as tree bases." % len(pts))
-        elif len(model_pts) > 12:
-            print("Your Rhino model has %d points - too many to guess which are tree bases." % len(model_pts))
     try:
-        _watch_doc_points(comp, following_model)
+        _watch_doc_points(comp, False)      # switch off point-following from an older version
     except Exception:
         pass
-    if not pts:
-        side = 236.0 * scale            # about 20 ft apart
-        rad = side / math.sqrt(3.0)
-        pts = [(rad * math.cos(a), rad * math.sin(a), 0.0)
-               for a in (math.pi / 2, math.pi / 2 + TWO_PI / 3, math.pi / 2 + 2 * TWO_PI / 3)]
-        print("No points found - showing demo trees around the origin (0,0,0).")
-        print("Place points in Rhino (Point command) and the trees move to them.")
+    if pts:
+        print("Trees placed on the %d point(s) in 'Tree bases' (the spacing slider is not used)." % len(pts))
+    else:
+        # no points: 3 trees in an equal-sided triangle, so they fit perfectly
+        side = vals["spacing"] * feet
+        pts = [(0.0, 0.0, 0.0), (side, 0.0, 0.0), (0.5 * side, side * math.sqrt(3.0) / 2.0, 0.0)]
+        print("No points used - 3 trees in a perfect triangle, %g ft apart, starting at the origin (0,0,0)."
+              % vals["spacing"])
 
     result = build(pts, vals["diameter"], vals["thickness"], vals["webbiness"],
                    vals["height"] * feet, vals["arch"] * feet, vals["seed"], vals["flare"] * feet)

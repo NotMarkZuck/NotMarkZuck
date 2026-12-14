@@ -26,7 +26,7 @@ Everything lives in one file: **`bougainvillea_trees.py`**.
    - Rhino 7: pick **GhPython Script**
 4. **Give it 8 inputs and 5 outputs.** Zoom in on the component with the scroll wheel until
    you see small **⊕ / ⊖** signs.
-   - Click **⊕** on the **left** side until there are **8 inputs**.
+   - Click **⊕** on the **left** side until there are **9 inputs**.
    - Click **⊕** on the **right** side until there are **5 outputs** (not counting `out`).
 5. **Paste the code.** Double-click the component to open the editor. Press Ctrl+A, delete,
    and paste the whole contents of `bougainvillea_trees.py`.
@@ -34,11 +34,11 @@ Everything lives in one file: **`bougainvillea_trees.py`**.
    - Rhino 8: click the **Run** button (▶), then close the editor.
 6. **Wait a second.** The sliders and a **"Tree bases"** box appear and wire themselves in.
    The outputs rename themselves to **tree1, tree2, tree3, web, lines**.
-7. **The trees appear on the points in your Rhino model** by themselves. If you add, move or
-   delete a point, the trees follow. If the model has no points yet, demo trees show up
-   around the origin (0,0,0).
-   - Only want *some* of the model's points used? Right-click the **"Tree bases"** box,
-     choose **Set Multiple Geometries**, select just those points, and press **Enter**.
+7. **Done.** Three trees appear in a perfect triangle starting at the origin (0,0,0).
+   Use the **Tree spacing (ft)** slider to set how far apart they are.
+   - **Want them at specific spots instead?** Place points in Rhino, right-click the
+     **"Tree bases"** box, choose **Set Multiple Geometries**, select the points and press
+     **Enter**. With points connected, the spacing slider is ignored.
 
 The trees in the viewport are a Grasshopper **preview**. You can't click them in Rhino.
 To turn a tree into a real Rhino object, right-click its output and choose **Bake**.
@@ -57,6 +57,7 @@ on their own, and the old "Canopy spread" slider is swapped for "Arch depth".
 | **Height** | feet | Total height of the trees (to the highest points of the canopy). |
 | **Arch depth** | feet | How far the middle of each canopy edge dips below the corners. 0 = flat top. |
 | **Variation (seed)** | – | A different random version of the same design. All trees still match. |
+| **Tree spacing** | feet | Centre-to-centre distance between trees when no points are connected. The canopies resize so they always meet. |
 | **Flare start** | feet | Height where the tubes stop going straight up and start to spread out. Low = gradual cone. High = sudden, umbrella-like flare. It's set in feet, so it stays put when you change the height. |
 
 ## The outputs
@@ -106,6 +107,7 @@ Only move them.
   6. arch depth (ft): `0<2<8`
   7. seed: `0<7<100`
   8. flare start (ft): `0<6<30`
+  9. tree spacing (ft): `8<20<50`
 - **Outputs didn't rename.** That's fine: they still work by order (1st = tree1,
   2nd = tree2, 3rd = tree3, 4th = web, 5th = lines). You can rename them yourself by
   right-clicking an output and typing in the top box.
