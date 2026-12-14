@@ -14,7 +14,7 @@ neighbouring trees together is a separate output.
 HOW TO USE (short version, see the README for the full steps):
   1. Put a Python script component on the Grasshopper canvas
      (Rhino 7: "GhPython Script" / Rhino 8: "Python 3 Script").
-  2. Zoom in on it. Click the small (+) on the LEFT until it has 8 inputs,
+  2. Zoom in on it. Click the small (+) on the LEFT until it has 9 inputs,
      and the (+) on the RIGHT until it has 5 outputs (plus "out").
   3. Double-click it, delete what is there, paste this whole file, close.
   4. Sliders appear by themselves. Right-click the "Tree bases" box, choose

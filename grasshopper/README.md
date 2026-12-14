@@ -24,7 +24,7 @@ Everything lives in one file: **`bougainvillea_trees.py`**.
 3. **Add a Python component.** Double-click on the empty grey canvas and type `python`:
    - Rhino 8: pick **Python 3 Script**
    - Rhino 7: pick **GhPython Script**
-4. **Give it 8 inputs and 5 outputs.** Zoom in on the component with the scroll wheel until
+4. **Give it 9 inputs and 5 outputs.** Zoom in on the component with the scroll wheel until
    you see small **⊕ / ⊖** signs.
    - Click **⊕** on the **left** side until there are **9 inputs**.
    - Click **⊕** on the **right** side until there are **5 outputs** (not counting `out`).
@@ -44,7 +44,7 @@ The trees in the viewport are a Grasshopper **preview**. You can't click them in
 To turn a tree into a real Rhino object, right-click its output and choose **Bake**.
 
 **Already set up from an earlier version?** Paste the new code into the same component,
-then add the missing inputs and outputs with ⊕: 8 inputs, 5 outputs. The new sliders appear
+then add the missing inputs and outputs with ⊕: 9 inputs, 5 outputs. The new sliders appear
 on their own, and the old "Canopy spread" slider is swapped for "Arch depth".
 
 ## The sliders
