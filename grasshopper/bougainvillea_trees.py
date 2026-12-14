@@ -18,10 +18,11 @@ HOW TO USE (short version, see the README for pictures-in-words):
 
 INPUTS (in this order; names are optional, the order is what counts):
   0  points         the base location of every tree (pick points in Rhino)
-  1  circumference  distance around the ring of tubes at the ground
+  1  diameter       width of the tube ring at the ground, measured from the
+                    outside edge of one tube to the outside of the opposite tube
   2  thickness      tube diameter
   3  webbiness      1 = a few simple ribs ... 10 = a dense web
-  4  height         total height of the trees
+  4  height         total height of the trees, IN FEET (whatever the file units)
   5  spread         canopy size. 1 = canopies meet nicely, more = bigger arches
   6  seed           change it to get a different random variation
 
@@ -30,7 +31,8 @@ OUTPUTS:
   b   the centre lines (feed them into the normal "Pipe" component if you
       want smooth NURBS tubes instead of a mesh)
 
-Lengths are in your Rhino file's units. Missing inputs fall back to defaults.
+Base diameter and thickness are in your Rhino file's units (e.g. inches).
+Height is always in feet. Missing inputs fall back to defaults.
 Works in Rhino 7 and Rhino 8 (IronPython 2 or Python 3).
 """
 
@@ -43,27 +45,30 @@ TWO_PI = 2.0 * math.pi
 PROFILE_A = 1.9
 PROFILE_B = 1.0
 
-# Defaults, in METRES (they are converted to your file's units automatically)
-#   name            min    default  max    decimals(m)  integer?
+# Slider settings.
+#   units "model": written in INCHES here, converted to your file's units
+#   units "feet":  always feet
+#   units "none":  plain numbers
+#   name         min   default  max    decimals  integer?  units
 SETTINGS = [
-    ("circumference", 0.6,  2.4,    6.0,   2,           False),
-    ("thickness",     0.02, 0.11,   0.40,  2,           False),
-    ("webbiness",     1,    6,      10,    0,           True),
-    ("height",        2.0,  5.0,    12.0,  2,           False),
-    ("spread",        0.5,  1.0,    2.0,   2,           False),
-    ("seed",          0,    7,      100,   0,           True),
+    ("diameter",  8.0,  34.0,    80.0,  1,        False,    "model"),
+    ("thickness", 1.0,  4.5,     16.0,  1,        False,    "model"),
+    ("webbiness", 1,    6,       10,    0,        True,     "none"),
+    ("height",    6.0,  18.0,    40.0,  1,        False,    "feet"),
+    ("spread",    0.5,  1.0,     2.0,   2,        False,    "none"),
+    ("seed",      0,    7,       100,   0,        True,     "none"),
 ]
-# These three are pure numbers, never scaled by units
-UNITLESS = ("webbiness", "spread", "seed")
 
 SLIDER_LABELS = {
-    "circumference": "Base circumference",
+    "diameter": "Base diameter",
     "thickness": "Tube thickness",
     "webbiness": "Webbiness (1-10)",
-    "height": "Height",
+    "height": "Height (ft)",
     "spread": "Canopy spread",
     "seed": "Variation (seed)",
 }
+# Sliders made by the first version of this script: replaced automatically
+OLD_SLIDER_LABELS = {"diameter": "Base circumference", "height": "Height"}
 
 
 # ---------------------------------------------------------------------------
@@ -179,13 +184,15 @@ class _Tree(object):
         return self.surf(th, s, rf)
 
 
-def build(bases, circumference, thickness, webbiness, height, spread, seed):
-    """Returns a dict with lists of polylines (lists of (x, y, z) tuples):
+def build(bases, diameter, thickness, webbiness, height, spread, seed):
+    """All lengths in model units. diameter = outside edge of one base tube to
+       the outside edge of the opposite one.
+       Returns a dict with lists of polylines (lists of (x, y, z) tuples):
        ribs, rims (closed), rungs, stitches, plus some info."""
     rng = random.Random(int(seed) * 7919 + 13)
     t = max(float(thickness), 1e-6)
-    circumference = max(float(circumference), 3.0 * t)
-    r0 = max(circumference / TWO_PI, 0.75 * t)
+    r0 = max(0.5 * (float(diameter) - t), 0.75 * t)     # radius of the tube centre lines
+    circumference = TWO_PI * r0
     web = int(round(min(10.0, max(1.0, float(webbiness)))))
     H = max(float(height), 6.0 * t)
     spread = max(float(spread), 0.2)
@@ -400,11 +407,11 @@ def build(bases, circumference, thickness, webbiness, height, spread, seed):
 #  GRASSHOPPER PART
 # ---------------------------------------------------------------------------
 
-ROLE_ORDER = ["points", "circumference", "thickness", "webbiness", "height", "spread", "seed"]
+ROLE_ORDER = ["points", "diameter", "thickness", "webbiness", "height", "spread", "seed"]
 ROLE_KEYS = {
     "points": ["point", "pts", "location", "bases"],
-    "circumference": ["circ", "girth"],
-    "thickness": ["thick", "tube", "pipe", "diam"],
+    "diameter": ["diam", "circ", "girth", "trunk"],
+    "thickness": ["thick", "tube", "pipe"],
     "webbiness": ["web", "dens"],
     "height": ["height", "tall"],
     "spread": ["spread", "canopy", "reach"],
@@ -476,24 +483,43 @@ def _to_point(v):
     return None
 
 
-def _unit_scale():
+def _unit_scale(from_unit):
+    """How many file units in one 'Inches' / 'Feet' / 'Meters'."""
     try:
         import Rhino
-        return Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Meters,
+        return Rhino.RhinoMath.UnitScale(getattr(Rhino.UnitSystem, from_unit),
                                          Rhino.RhinoDoc.ActiveDoc.ModelUnitSystem)
     except Exception:
         return 1.0
 
 
+def _unit_abbrev():
+    try:
+        import Rhino
+        name = str(Rhino.RhinoDoc.ActiveDoc.ModelUnitSystem)
+    except Exception:
+        return ""
+    return {"Inches": "in", "Feet": "ft", "Millimeters": "mm",
+            "Centimeters": "cm", "Meters": "m"}.get(name.split(".")[-1], "")
+
+
 def _scaled(setting, scale):
-    name, mn, val, mx, dec, is_int = setting
-    if is_int or name in UNITLESS:
+    """Slider min, default, max and decimals in the units the slider shows."""
+    name, mn, val, mx, dec, is_int, units = setting
+    if units != "model" or abs(scale - 1.0) < 1e-9:
         return mn, val, mx, dec, is_int
     mn, val, mx = mn * scale, val * scale, mx * scale
     # enough decimals for about 100 steps across the slider
     dec = int(math.ceil(-math.log10((mx - mn) / 100.0)))
     dec = max(0, min(4, dec))
     return round(mn, dec), round(val, dec), round(mx, dec), dec, False
+
+
+def _label(role):
+    label = SLIDER_LABELS[role]
+    if role in ("diameter", "thickness") and _unit_abbrev():
+        label += " (%s)" % _unit_abbrev()
+    return label
 
 
 def _auto_setup(comp, inputs, scale):
@@ -508,14 +534,19 @@ def _auto_setup(comp, inputs, scale):
     import Grasshopper
     import scriptcontext as sc
 
-    todo = []
+    todo = []       # (role, param, old slider to replace or None)
     for role, param in inputs.items():
-        key = "bougainvillea_setup_" + str(param.InstanceGuid)
+        key = "bougainvillea_setup_v2_" + str(param.InstanceGuid)
         if sc.sticky.get(key):
             continue
         sc.sticky[key] = True
         if param.SourceCount == 0:
-            todo.append((role, param))
+            todo.append((role, param, None))
+        elif role in OLD_SLIDER_LABELS and param.SourceCount == 1:
+            src = param.Sources[0]
+            if (src.GetType().Name == "GH_NumberSlider"
+                    and str(src.NickName) == OLD_SLIDER_LABELS[role]):
+                todo.append((role, param, src))
     if not todo:
         return
     gh_doc = comp.OnPingDocument()
@@ -525,10 +556,15 @@ def _auto_setup(comp, inputs, scale):
 
     def callback(doc):
         try:
-            for role, param in todo:
-                if param.SourceCount > 0:
-                    continue
+            for role, param, old in todo:
                 grip = param.Attributes.InputGrip
+                spot = (float(grip.X) - 260.0, float(grip.Y) - 10.0)
+                if old is not None:
+                    spot = (float(old.Attributes.Pivot.X), float(old.Attributes.Pivot.Y))
+                    param.RemoveSource(old)
+                    doc.RemoveObject(old, False)
+                elif param.SourceCount > 0:
+                    continue
                 if role == "points":
                     obj = Grasshopper.Kernel.Parameters.Param_Geometry()
                     obj.NickName = "Tree bases"
@@ -538,14 +574,14 @@ def _auto_setup(comp, inputs, scale):
                     mn, val, mx, dec, is_int = _scaled(settings[role], scale)
                     obj = Grasshopper.Kernel.Special.GH_NumberSlider()
                     obj.CreateAttributes()
-                    obj.NickName = SLIDER_LABELS[role]
+                    obj.NickName = _label(role)
                     if is_int:
                         obj.Slider.Type = Grasshopper.GUI.Base.GH_SliderAccuracy.Integer
                     obj.Slider.DecimalPlaces = int(dec)
                     obj.Slider.Minimum = System.Decimal(float(mn))
                     obj.Slider.Maximum = System.Decimal(float(mx))
                     obj.SetSliderValue(System.Decimal(float(val)))
-                    obj.Attributes.Pivot = System.Drawing.PointF(float(grip.X) - 260.0, float(grip.Y) - 10.0)
+                    obj.Attributes.Pivot = System.Drawing.PointF(spot[0], spot[1])
                 doc.AddObject(obj, False)
                 param.AddSource(obj)
             comp.ExpireSolution(False)
@@ -605,7 +641,8 @@ def _run_in_grasshopper():
     except Exception:
         pass
 
-    scale = _unit_scale()
+    scale = _unit_scale("Inches")       # file units per inch
+    feet = _unit_scale("Feet")          # file units per foot
     inputs = _find_inputs(comp)
 
     try:
@@ -625,15 +662,15 @@ def _run_in_grasshopper():
 
     pts = [p for p in (_to_point(v) for v in _values(inputs.get("points"))) if p is not None]
     if not pts:
-        side = 6.0 * scale
+        side = 236.0 * scale            # about 20 ft apart
         rad = side / math.sqrt(3.0)
         pts = [(rad * math.cos(a), rad * math.sin(a), 0.0)
                for a in (math.pi / 2, math.pi / 2 + TWO_PI / 3, math.pi / 2 + 2 * TWO_PI / 3)]
         print("No points yet - showing a demo layout at the origin.")
         print("Right-click 'Tree bases' > Set Multiple Geometries > pick your points in Rhino.")
 
-    result = build(pts, vals["circumference"], vals["thickness"], vals["webbiness"],
-                   vals["height"], vals["spread"], vals["seed"])
+    result = build(pts, vals["diameter"], vals["thickness"], vals["webbiness"],
+                   vals["height"] * feet, vals["spread"], vals["seed"])
     mesh, curves = _to_rhino(result, vals["thickness"])
 
     info = result["info"]
