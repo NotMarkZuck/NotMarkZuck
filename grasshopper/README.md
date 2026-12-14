@@ -1,10 +1,14 @@
 # Bougainvillea Trees: Grasshopper script
 
 This script makes steel-tube "trees" like the bougainvillea trellises at Soundscape
-Park in Miami Beach. Each tree starts as a ring of tubes at the ground. The tubes
-rise, fork, and flare out like a vase, with short cross pieces between them. At
-the top, the canopies of neighbouring trees are stitched together, so the webs
-connect.
+Park in Miami Beach. Each tree is a straight bundle of tubes. From the
+**flare start** height up, the tubes spread out, fork, and are tied together
+with short cross pieces.
+
+- **Every tree is an identical copy** of one design.
+- **The canopy is a rounded hexagon,** so copies set side by side in a triangle fit edge to edge.
+- **Each tree has its own output,** and so does the web that ties the trees together.
+  You can preview or bake each one on its own.
 
 ![preview](preview.png)
 
@@ -15,65 +19,84 @@ Everything lives in one file: **`bougainvillea_trees.py`**.
 ## One-time setup (about 5 minutes)
 
 1. **In Rhino, place 3 points** where you want the trees. Use the `Point` command.
+   For a perfect fit, make them an **equal-sided triangle**. About 20 ft apart is a good start.
 2. **Open Grasshopper.** Type `Grasshopper` in Rhino's command line.
 3. **Add a Python component.** Double-click on the empty grey canvas and type `python`:
    - Rhino 8: pick **Python 3 Script**
    - Rhino 7: pick **GhPython Script**
-4. **Give it 7 inputs.** Zoom in on the component with the scroll wheel until you see small
-   **⊕ / ⊖** signs on its left side. Click **⊕** until it has 7 inputs. It starts with 2.
-   *(Optional: click ⊕ on the right side once too, which adds output `b`, the centre lines.)*
+4. **Give it 8 inputs and 5 outputs.** Zoom in on the component with the scroll wheel until
+   you see small **⊕ / ⊖** signs.
+   - Click **⊕** on the **left** side until there are **8 inputs**.
+   - Click **⊕** on the **right** side until there are **5 outputs** (not counting `out`).
 5. **Paste the code.** Double-click the component to open the editor. Press Ctrl+A, delete,
    and paste the whole contents of `bougainvillea_trees.py`.
    - Rhino 7: click **OK**.
    - Rhino 8: click the **Run** button (▶), then close the editor.
-6. **Wait a second.** Six sliders and a box called **"Tree bases"** appear on their own and
-   wire themselves in. A demo of 3 trees shows up at the origin.
+6. **Wait a second.** The sliders and a **"Tree bases"** box appear and wire themselves in.
+   The outputs rename themselves to **tree1, tree2, tree3, web, lines**.
+   A demo of 3 trees shows up at the origin.
 7. **Use your own points.** Right-click the **"Tree bases"** box, choose
    **Set Multiple Geometries**, click your 3 points in Rhino, and press **Enter**.
-   The trees jump to your points. If you move the points in Rhino later, the trees follow.
+   If you move the points in Rhino later, the trees follow.
+
+**Already set up from an earlier version?** Paste the new code into the same component,
+then add the missing inputs and outputs with ⊕: 8 inputs, 5 outputs. The new sliders appear
+on their own, and the old "Canopy spread" slider is swapped for "Arch depth".
 
 ## The sliders
 
-| Slider | What it does |
+| Slider | Units | What it does |
+|---|---|---|
+| **Base diameter** | file units (in) | Width of the tube ring at the ground, from the **outside edge of one tube to the outside edge of the opposite tube**. |
+| **Tube thickness** | file units (in) | Diameter of the steel tubes. |
+| **Webbiness (1-10)** | – | 1 = a few plain ribs. Around 3 the ribs start to fork. Higher = more forks and cross pieces. |
+| **Height** | feet | Total height of the trees (to the highest points of the canopy). |
+| **Arch depth** | feet | How far the middle of each canopy edge dips below the corners. 0 = flat top. |
+| **Variation (seed)** | – | A different random version of the same design. All trees still match. |
+| **Flare start** | feet | Height where the tubes stop going straight up and start to spread out. Low = gradual cone. High = sudden, umbrella-like flare. It's set in feet, so it stays put when you change the height. |
+
+## The outputs
+
+| Output | What it holds |
 |---|---|
-| **Base diameter** | Width of the ring of tubes at the ground, measured from the **outside edge of one tube to the outside edge of the opposite tube**. Bigger = fatter trunk with more tubes. In your file's units (e.g. inches). |
-| **Tube thickness** | Diameter of the steel tubes. In your file's units (e.g. inches). |
-| **Webbiness (1-10)** | 1 = a few plain ribs. Around 3 the ribs start to fork. Higher = more forks and more cross pieces. 10 = a dense web. |
-| Height (ft) | Total height of the trees. **Always in feet**, whatever units your file uses. |
-| Canopy spread | Canopy size. 1 = canopies meet. More = bigger canopies with deeper arches where they meet. |
-| Variation (seed) | Change it for a different random version of the same design. |
+| **tree1**, **tree2**, **tree3** | Each tree on its own, without the connecting web. |
+| **web** | Only the zig-zag pieces that tie neighbouring trees together. |
+| **lines** | Centre lines of everything, for smooth NURBS tubes (see below). |
 
-Base diameter and tube thickness use your Rhino file's units (the slider names show which).
-Height is always in feet. In an inch file the defaults are a 34 in base, 4.5 in tubes and
-18 ft height.
+- **To see one tree:** click its output node. Its tree lights up green in Rhino.
+- **To get it into Rhino:** right-click the output and choose **Bake**. Each tree comes out
+  as one mesh, so you can select, copy, and move it as a single piece.
+- **For smooth NURBS tubes:** connect `lines` to Grasshopper's **Pipe** component,
+  with the radius set to half the tube thickness. It's slower, so do this last.
+- **With more than 3 points:** add more outputs and they become tree4, tree5 and so on.
 
-**Updating from the first version?** Just paste the new code into the same component.
-The old "Base circumference" and "Height" sliders are swapped for the new ones by themselves.
+## Making copies by hand
 
-## Getting the geometry into Rhino
+The trees fit together when their centres are an **equal-sided triangle**, spaced exactly the
+**tree spacing**. The component's `out` output prints the spacing, for example
+`Tree spacing (centre to centre): 236.0 in = 19.67 ft`.
 
-- Right-click output **`a`** and choose **Bake**. That gives you the tubes as one mesh.
-- For smooth NURBS tubes instead: connect output **`b`** (centre lines) to Grasshopper's
-  **Pipe** component, set its radius to half the tube thickness, then bake that.
-  It's slower, so do this last.
+When you copy a baked tree in Rhino, move it by that distance, in the same direction one of
+your trees sits from another (or that direction turned by 60°, 120° and so on). Copies then
+line up edge to edge with the same small gap as the generated ones. Don't rotate the copies.
+Only move them.
 
 ## If something looks off
 
+- **The `out` output says the points are not an even triangle.** The trees will overlap a
+  little or leave gaps. Move your points so all three distances match the spacing it suggests.
 - **Sliders didn't appear on their own.** Make them by hand. Double-click the canvas and
-  type `8<34<80` (that means min<value<max), press Enter, and wire it to the 2nd input.
-  Do the same for the other inputs, in this order (values for an inch file):
+  type `min<value<max`, for example `8<34<80`, then press Enter. Wire each slider to the
+  inputs in this order (inch file):
   1. points: a **Geometry** box (double-click the canvas, type `geometry`)
   2. base diameter (in): `8<34<80`
   3. thickness (in): `1<4.5<16`
   4. webbiness: `1<6<10`
   5. height (ft): `6<18<40`
-  6. spread: `0.5<1<2`
+  6. arch depth (ft): `0<2<8`
   7. seed: `0<7<100`
-- **The trees don't touch at the top.** Turn **Canopy spread** up. The component's `out`
-  output also prints a note when this happens.
-- **Everything is far too big or too small.** Check your Rhino units (`Units` command).
-- **It feels slow while dragging sliders.** Keep webbiness low while you play with the
-  layout, then turn it up at the end.
-
-You can rename the inputs if you like (right-click an input, then type in the top box).
-The script goes by their **order**, so renaming is optional.
+  8. flare start (ft): `0<6<30`
+- **Outputs didn't rename.** That's fine: they still work by order (1st = tree1,
+  2nd = tree2, 3rd = tree3, 4th = web, 5th = lines). You can rename them yourself by
+  right-clicking an output and typing in the top box.
+- **It feels slow while dragging sliders.** Keep webbiness low while you play, then turn it up.
