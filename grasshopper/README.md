@@ -61,7 +61,7 @@ and "Flare start (ft)" becomes "Flare (1-10)".
 | **Variation (seed)** | – | A different random version of the same design. All trees still match. |
 | **Tree spacing** | feet | Centre-to-centre distance between trees when no points are connected. The canopies resize so they always meet. |
 | **Flare (1-10)** | – | How suddenly the tubes spread out. The curve is always smooth from the ground up. 1 = gradual, like a cone. 10 = the tubes stay close together most of the way up, then spread out suddenly, like a trumpet. |
-| **Top ring circumference** | feet | Distance around the big top ring of one tree. Bigger = the round outer edge reaches further out. The flat sides stay where the trees meet. If it's too small to reach the other trees, the smallest size that does is used. |
+| **Top ring circumference** | feet | Distance around the big top ring of one tree. Bigger = the round outer edge reaches further out. Below the size where the trees meet (about 80 ft at 20 ft spacing), the trees shrink apart and the web stretches across the gap. |
 
 ## The outputs
 

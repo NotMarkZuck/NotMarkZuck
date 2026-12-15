@@ -166,7 +166,9 @@ class _Tree(object):
         self.rim = []                   # list of (theta, point, label)
         self.set_size(rbase)
 
-    def set_size(self, rbase):
+    def set_size(self, rbase, apothem=None):
+        if apothem is not None:
+            self.a = apothem
         self.rbase = rbase
         self.ks = 0.07 * rbase                              # how rounded the corners are
         self.rc = max(0.92 * rbase, 1.02 * self.a + self.t)  # where the sag starts
@@ -355,10 +357,26 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare, top=
     c_max = tr.perimeter()
     if top is None or float(top) <= 0.0:
         tr.set_size(rbase)
-    elif float(top) <= c_min:
-        tr.set_size(r_min)
-        warnings.append("Top ring circumference is too small to reach the other trees, "
-                        "so the smallest one that does is used (see 'Top ring' above).")
+    elif float(top) < c_min:
+        # smaller than the trees' meeting size: shrink the whole outline,
+        # so the trees no longer touch and the web stretches across the gap
+        k_lo = min(1.0, (r0 + 3.0 * t) / apothem)
+        tr.set_size(r_min * k_lo, apothem * k_lo)
+        if tr.perimeter() >= float(top):
+            warnings.append("Top ring circumference is limited by the base of the tree "
+                            "(see 'Top ring' above).")
+        else:
+            lo_k, hi_k = k_lo, 1.0
+            for _ in range(40):
+                mid_k = 0.5 * (lo_k + hi_k)
+                tr.set_size(r_min * mid_k, apothem * mid_k)
+                if tr.perimeter() < float(top):
+                    lo_k = mid_k
+                else:
+                    hi_k = mid_k
+            k = 0.5 * (lo_k + hi_k)
+            tr.set_size(r_min * k, apothem * k)
+        apothem = tr.a
     elif float(top) >= c_max:
         tr.set_size(r_max)
         warnings.append("Top ring circumference is limited to about 6 times the tree spacing.")
