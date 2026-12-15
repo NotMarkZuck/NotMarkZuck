@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arc and line tile explorer</title>
-<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. The current pattern can be downloaded as a PNG. Similar to Truchet tiles.">
+<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 128 by 128. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. The current pattern can be downloaded as a PNG. Similar to Truchet tiles.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: engineering datasheet, exact and calm
@@ -47,7 +47,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 <section class="band play">
  <div id="gwrap"><canvas id="grid" aria-label="Tile grid, click a tile to rotate it"></canvas></div>
  <div class="panel">
-  <div><label for="n">Grid size: <span id="nv"></span></label><input id="n" type="range" min="2" max="100" value="12"></div>
+  <div><label for="n">Grid size: <span id="nv"></span></label><input id="n" type="range" min="2" max="128" value="12"></div>
   <div><label>Rule</label><div class="row"><button id="mFree">Free: any tile anywhere</button><button id="mCon" class="on">Connected: bands never break</button></div></div>
   <div><label for="bias">Arc vs line mix: <span id="bv"></span></label><input id="bias" type="range" min="0" max="100" value="65"></div>
   <div class="row"><button class="pri" id="rand">New random pattern</button><button id="undo">Undo</button><button id="png" hidden>Download PNG</button></div><div class="note" id="pngmsg" aria-live="polite"></div>
