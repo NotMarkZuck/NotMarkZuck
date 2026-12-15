@@ -429,9 +429,9 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare, top=
         tr.rim.append((th, p, lab))
     rim = [p for (_, p, _) in tr.rim]
 
-    rows = int(round(3 + 1.5 * web))
+    rows = int(round(4 + 2.1 * web))
     p_rung = 0.45 + 0.05 * web
-    u_lo = max(0.16, 0.06 ** (1.0 / power))   # the tight bottom part has no cross pieces
+    u_lo = 0.08                                # cross pieces all the way down the trunk
     u_hi = 0.985
     row_h = (u_hi - u_lo) / rows
     order = sorted(tr.nodes, key=lambda nd: nd.center)
@@ -454,7 +454,7 @@ def build(bases, diameter, thickness, webbiness, height, arch, seed, flare, top=
             pa = tr.rib_point(a_nd, ua)
             pb = tr.rib_point(b_nd, ub)
             length = _dist(pa, pb)
-            if length < 2.5 * t or length > 0.6 * H:
+            if length < 1.5 * t or length > 0.6 * H:
                 continue
             rungs.append([pa, pb])
 
