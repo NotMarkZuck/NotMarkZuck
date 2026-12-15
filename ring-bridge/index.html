@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring bridge</title>
+<meta name="claude:search" content="Interactive line drawing of a bridge made from repeated rings, shown in four steps: one ring, rings turning inward, rings rising to midspan, and the finished bridge form. A slider widens the gap in each split ring of the final form and another turns the rings. Grey shaded rings with black outlines, dashed guide lines and red dimension arrows, like an architectural concept sketch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#1b1b1b,#ededed);--mute:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#e2e2e2,#2d2d2d);--track:light-dark(#dcdcdc,#3a3a3a);--red:#e3262b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+header.band{padding-bottom:6px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:700;margin:0 0 10px}
+.lede{margin:0;max-width:64ch;color:var(--mute);font-size:17px}
+.lede b{color:var(--ink)}
+h2{font-size:22px;line-height:1.2;margin:0 0 14px;font-weight:700}
+figure{margin:0}
+.paper{background:#fff;color:#1b1b1b;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+canvas{display:block;width:100%;height:auto}
+#big{aspect-ratio:2.5/1}
+.cap{margin:0;padding:2px 18px 16px;font-size:16px}
+.ctrl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:6px 36px;margin-top:18px;align-items:end}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.row label{font-weight:700;font-size:17px}
+output{font-variant-numeric:tabular-nums;font-weight:700;color:var(--red);font-size:22px}
+.ends{display:flex;justify-content:space-between;gap:12px;color:var(--mute);font-size:14px;margin-top:-6px}
+.btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.note{grid-column:1/-1;margin:8px 0 0;color:var(--mute);font-size:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--red),var(--red)) 0 0/var(--p,50%) 100% no-repeat,var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #1b1b1b;margin-top:-10px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--track)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--red)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #1b1b1b}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.steps canvas{aspect-ratio:1.75/1}
+.steps .cap{font-size:15px;padding:0 14px 14px}
+@media(max-width:1000px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#big{aspect-ratio:1.6/1}.ctrl{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#play{display:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Ring bridge</h1>
+<p class="lede">One ring, repeated, turned and scaled until it becomes a bridge. Drag <b>Opening</b> to widen the gap cut into each ring of the finished form.</p>
+</div></header>
+
+<main>
+<section class="band" style="padding-top:14px"><div class="wrap">
+<figure class="paper">
+<canvas id="big" role="img" aria-label="Bridge of 17 rings rising to midspan, with the inner rings split open."></canvas>
+<figcaption class="cap">4. Rings complete the bridge form.</figcaption>
+</figure>
+<div class="ctrl">
+<div>
+<div class="row"><label for="open">Opening</label><output id="oOut" for="open">130°</output></div>
+<input type="range" id="open" min="0" max="200" step="1" value="130">
+<div class="ends"><span>Closed rings</span><span>Wide split</span></div>
+</div>
+<div>
+<div class="row"><label for="turn">Ring turn</label><output id="tOut" for="turn">18°</output></div>
+<input type="range" id="turn" min="0" max="40" step="1" value="18">
+<div class="ends"><span>Edge-on</span><span>Turned open</span></div>
+</div>
+<div class="btns" role="group" aria-label="Presets">
+<button type="button" data-o="0">Closed</button>
+<button type="button" data-o="130" data-t="18">As drawn</button>
+<button type="button" data-o="190">Wide open</button>
+<button type="button" id="play" aria-pressed="false">Play</button>
+</div>
+<p class="note">Opening is the angle of the gap cut from each inner ring; the two end rings stay whole. Ring turn is how far the rings swing away from edge-on at midspan.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>How the form builds up</h2>
+<div class="steps">
+<figure class="paper"><canvas id="s1" role="img" aria-label="A single ring standing on a dashed ground line."></canvas><figcaption class="cap">1. A ring defines the section.</figcaption></figure>
+<figure class="paper"><canvas id="s2" role="img" aria-label="Fifteen equal rings in a row, turning from open at the ends to edge-on at the middle."></canvas><figcaption class="cap">2. Repeated rings turn inward.</figcaption></figure>
+<figure class="paper"><canvas id="s3" role="img" aria-label="Split rings rising in height toward the middle, with red arrows marking the end and midspan heights."></canvas><figcaption class="cap">3. Ring height rises to midspan.</figcaption></figure>
+<figure class="paper"><canvas id="s4" role="img" aria-label="The finished bridge form, matching the large drawing above."></canvas><figcaption class="cap">4. Rings complete the bridge form.</figcaption></figure>
+</div>
+</div></section>
+</main>
+
+<script>
+{
+const INK='#1c1c1c',RED='#e3262b',RAD=Math.PI/180,TAU=Math.PI*2;
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const scr=document.createElement('canvas'),sx=scr.getContext('2d');
+const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* world units: y up, ground at y=0; rings turn about the vertical axis (th=0 faces you, 90deg is edge-on) */
+const fit=(b,W,H,p)=>{const s=Math.min((W-2*p)/(b[1]-b[0]),(H-2*p)/(b[3]-b[2])),ox=W/2-s*(b[0]+b[1])/2,oy=H/2+s*(b[2]+b[3])/2;return{s,X:x=>ox+x*s,Y:y=>oy-y*s};};
+const half=g=>{const c=Math.abs(Math.cos(g.th)),s=Math.abs(Math.sin(g.th));return g.kind==='tube'?g.R*c+g.r:g.R*c+g.h/2*s;};
+const topOf=g=>g.kind==='tube'?2*(g.R+g.r):2*g.R;
+const lin=(o,x0,y0,x1,y1,st)=>{const gr=o.createLinearGradient(x0,y0,x1,y1);for(const[p,c]of st)gr.addColorStop(p,c);return gr;};
+
+/* flat band ring: outer surface, front face, inner surface, see-through hole */
+function band(o,g,V,lw){
+  const s=V.s,R=g.R*s,ri=(g.R-g.t)*s,D=g.h*s,c=Math.abs(Math.cos(g.th)),sn=Math.sin(g.th);
+  const cx=V.X(g.x),cy=V.Y(g.R),xf=cx+D/2*sn,xb=cx-D/2*sn;
+  const E=(x,r)=>{o.moveTo(x+r*c,cy);o.ellipse(x,cy,r*c,r,0,0,TAU);};
+  const body=()=>{o.beginPath();E(xb,R);E(xf,R);o.rect(Math.min(xb,xf),cy-R,Math.abs(xf-xb),2*R);};
+  body();o.fillStyle=lin(o,0,cy-R,0,cy+R,[[0,'#fbfbfb'],[.55,'#ececec'],[1,'#d0d0d0']]);o.fill();
+  o.globalCompositeOperation='destination-over';o.strokeStyle=INK;o.lineWidth=lw*2;o.stroke();
+  o.globalCompositeOperation='source-over';
+  o.beginPath();E(xf,R);o.fillStyle=lin(o,xf-R,cy-R,xf+R,cy+R,[[0,'#f3f3f3'],[1,'#d9d9d9']]);o.fill();
+  o.save();o.beginPath();E(xf,ri);o.clip();
+  o.fillStyle=lin(o,0,cy-ri,0,cy+ri,[[0,'#b2b2b2'],[1,'#dddddd']]);o.fillRect(xf-R-D-4,cy-R-4,2*R+2*D+8,2*R+8);
+  o.globalCompositeOperation='destination-out';o.beginPath();E(xb,ri);o.fill();
+  o.restore();
+  o.strokeStyle=INK;o.lineWidth=lw*.8;
+  o.beginPath();E(xf,R);o.stroke();
+  o.beginPath();E(xf,ri);o.stroke();
+  o.save();o.beginPath();E(xf,ri);o.clip();o.beginPath();E(xb,ri);o.stroke();o.restore();
+}
+
+/* round tube ring, optionally split (C shape) with the gap facing outward */
+const SH=[['#a8a8a8',1.1,.55,.6],['#d5d5d5',1.5,-.12,-.15],['#e8e8e8',1,-.28,-.33],['#f9f9f9',.5,-.42,-.5]];
+function tube(o,g,V,lw){
+  const s=V.s,R=g.R*s,r=g.r*s,c=Math.abs(Math.cos(g.th)),cx=V.X(g.x),cy=V.Y(g.R+g.r);
+  const closed=g.gap<.01,a0=g.gc+g.gap/2,span=TAU-g.gap,N=Math.max(24,Math.ceil(span/TAU*110));
+  const path=(dx,dy)=>{o.beginPath();
+    if(closed){o.ellipse(cx+dx,cy+dy,R*c,R,0,0,TAU);o.closePath();return;}
+    for(let k=0;k<=N;k++){const p=a0+span*k/N,x=cx+dx+R*c*Math.cos(p),y=cy+dy-R*Math.sin(p);if(k)o.lineTo(x,y);else o.moveTo(x,y);}};
+  o.lineCap='round';o.lineJoin='round';
+  path(0,0);o.strokeStyle=lin(o,0,cy-R-r,0,cy+R+r,[[0,'#dcdcdc'],[1,'#b8b8b8']]);o.lineWidth=2*r;o.stroke();
+  o.globalCompositeOperation='source-atop';
+  for(const[col,f,dx,dy]of SH){path(dx*r,dy*r);o.strokeStyle=col;o.lineWidth=f*r;o.stroke();}
+  o.globalCompositeOperation='destination-over';
+  path(0,0);o.strokeStyle=INK;o.lineWidth=2*r+2*lw;o.stroke();
+  o.globalCompositeOperation='source-over';
+}
+
+function line(ctx,pts,col,w,pat,curve){
+  ctx.save();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(pat||[]);ctx.lineCap='butt';
+  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  if(curve)for(let i=0;i<pts.length-1;i++){const a=pts[i-1]||pts[i],b=pts[i],c=pts[i+1],d=pts[i+2]||c;
+    ctx.bezierCurveTo(b[0]+(c[0]-a[0])/6,b[1]+(c[1]-a[1])/6,c[0]-(d[0]-b[0])/6,c[1]-(d[1]-b[1])/6,c[0],c[1]);}
+  else for(const p of pts.slice(1))ctx.lineTo(p[0],p[1]);
+  ctx.stroke();ctx.restore();
+}
+function arrow(ctx,x,yb,yt,w,hd){
+  ctx.save();ctx.strokeStyle=RED;ctx.fillStyle=RED;ctx.lineWidth=w;
+  ctx.beginPath();ctx.moveTo(x,yb-hd*.8);ctx.lineTo(x,yt+hd*.8);ctx.stroke();
+  for(const[y,dir]of[[yt,1],[yb,-1]]){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-hd*.42,y+dir*hd);ctx.lineTo(x+hd*.42,y+dir*hd);ctx.closePath();ctx.fill();}
+  ctx.restore();
+}
+
+function drawScene(cv,sc){
+  const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1),PW=Math.round(W*dpr),PH=Math.round(H*dpr);
+  if(cv.width!==PW)cv.width=PW;if(cv.height!==PH)cv.height=PH;
+  if(scr.width<PW)scr.width=PW;if(scr.height<PH)scr.height=PH;
+  const k=clamp(W/760,.9,1.6),lw=k*dpr,ctx=cv.getContext('2d');
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,PW,PH);
+  const V=fit(sc.box,PW,PH,8*dpr),dash=[5*k*dpr,4*k*dpr];
+  const[g0,g1,gy]=sc.ground;line(ctx,[[V.X(g0),V.Y(gy)],[V.X(g1),V.Y(gy)]],INK,lw,dash);
+  for(const g of[...sc.rings].sort((a,b)=>b.w-a.w)){
+    const m=4*lw+4,cx=V.X(g.x),hw=half(g)*V.s+m;
+    const x0=Math.max(0,Math.floor(cx-hw)),y0=Math.max(0,Math.floor(V.Y(topOf(g))-m)),x1=Math.min(PW,Math.ceil(cx+hw)),y1=Math.min(PH,Math.ceil(V.Y(0)+m));
+    if(x1<=x0||y1<=y0)continue;
+    sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.clearRect(x0,y0,x1-x0,y1-y0);
+    (g.kind==='tube'?tube:band)(sx,g,V,lw);
+    ctx.drawImage(scr,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);
+  }
+  if(sc.env)line(ctx,sc.env.map(([x,y])=>[V.X(x),V.Y(y)]),INK,lw,dash,true);
+  if(sc.dims)for(const d of sc.dims){
+    const yb=V.Y(0),yt=V.Y(d.h);
+    for(const y of[yb,yt])line(ctx,[[V.X(d.e0),y],[V.X(d.e1),y]],RED,lw,[4*k*dpr,3*k*dpr]);
+    arrow(ctx,V.X(d.x),yb,yt,1.8*k*dpr,10*k*dpr);
+  }
+}
+
+/* step 1: one ring */
+const ringScene={box:[-1.8,1.8,-.6,2.6],ground:[-1.15,1.15,-.01],rings:[{kind:'band',x:0,R:1,h:.16,t:.2,th:-15*RAD,w:0}]};
+
+/* step 2: equal rings turning from open at the ends to edge-on at the middle */
+const coil=(()=>{const n=15,m=7,rings=[];let x=0,prev=null;
+  for(let i=0;i<n;i++){const d=i-m,a=Math.abs(d),th=(d<0?1:-1)*(90-18*a/m)*RAD,c=Math.abs(Math.cos(th));
+    if(prev!==null)x+=.44+.26*(prev+c)/2;prev=c;rings.push({kind:'band',x,R:1,h:.22,t:.12,th,w:a/m});}
+  const mx=rings[m].x;for(const g of rings)g.x-=mx;
+  const L=rings[0].x-half(rings[0]),Rr=rings[n-1].x+half(rings[n-1]);
+  return{box:[L-.35,Rr+.35,-.55,2.55],ground:[L-.05,Rr+.05,-.08],rings};})();
+
+/* steps 3 and 4: rings rise to midspan; inner rings are split, end rings stay whole */
+function bridge(open,turn,dims){
+  const n=17,m=8,r=.12,He=2,Hm=3.9,sp=.8,pad=.14,rings=[];
+  for(let i=0;i<n;i++){
+    const d=i-m,a=Math.abs(d),w=a/m,H=Hm-(Hm-He)*Math.pow(w,1.3);
+    const x=Math.sign(d)*(a===m?(m-1)*sp+1.02:a*sp);
+    const th=(d<0?1:-1)*Math.max(3,a===m?90-1.7*turn:90-turn*a/(m-1))*RAD;
+    rings.push(a===m?{kind:'band',x,R:H/2,h:.26,t:.22,th,w,H}:{kind:'tube',x,R:H/2-r,r,th,gap:open*RAD,gc:d<0?Math.PI:0,w,H});
+  }
+  const xe=rings[n-1].x;
+  const sc={box:[-xe-1.45,xe+1.45,-.5,4.45],ground:[-xe-1.1,xe+1.1,-.12],rings,
+    env:[[-xe-.42,He*.93],...rings.map(g=>[g.x,g.H+pad]),[xe+.42,He*.93]]};
+  if(dims){const xa=xe+1.05;
+    sc.dims=[{x:-xa,h:He,e0:-xa-.22,e1:-xe-.5},{x:xa,h:He,e0:xe+.5,e1:xa+.22},{x:0,h:Hm,e0:-.32,e1:.32}];}
+  return sc;
+}
+const B3=bridge(130,18,true);
+
+const S={open:130,turn:18},KEY='ring-bridge-v1';
+try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');
+  if(Number.isFinite(v.open))S.open=clamp(v.open,0,200);
+  if(Number.isFinite(v.turn))S.turn=clamp(v.turn,0,40);}catch(e){}
+
+const P=[
+  {cv:$('s1'),sc:()=>ringScene},
+  {cv:$('s2'),sc:()=>coil},
+  {cv:$('s3'),sc:()=>B3},
+  {cv:$('s4'),sc:()=>bridge(S.open,S.turn,false),live:1},
+  {cv:$('big'),sc:()=>bridge(S.open,S.turn,false),live:1}];
+const dirty=new Set();let raf=0;
+function mark(p){dirty.add(p);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const list=[...dirty];dirty.clear();for(const q of list)drawScene(q.cv,q.sc());});}
+const ro=new ResizeObserver(es=>{for(const e of es){const p=P.find(q=>q.cv===e.target);if(p)mark(p);}});
+for(const p of P)ro.observe(p.cv);
+
+const oIn=$('open'),tIn=$('turn'),pb=$('play'),presets=[...document.querySelectorAll('[data-o]')];
+function ui(save){
+  const o=Math.round(S.open),t=Math.round(S.turn);
+  oIn.value=o;tIn.value=t;$('oOut').textContent=o+'°';$('tOut').textContent=t+'°';
+  oIn.style.setProperty('--p',o/200*100+'%');tIn.style.setProperty('--p',t/40*100+'%');
+  $('big').setAttribute('aria-label','Bridge of 17 rings rising to midspan. Inner rings split open by '+o+' degrees and turned '+t+' degrees.');
+  for(const b of presets)b.setAttribute('aria-pressed',String(+b.dataset.o===o&&(b.dataset.t==null||+b.dataset.t===t)));
+  for(const p of P)if(p.live)mark(p);
+  if(save)try{localStorage.setItem(KEY,JSON.stringify({open:o,turn:t}));}catch(e){}
+}
+
+let tw=0,play=false,last=0,dir=1;
+function stop(){if(!play)return;play=false;pb.textContent='Play';pb.setAttribute('aria-pressed','false');ui(1);}
+function go(o,t){
+  stop();cancelAnimationFrame(tw);
+  if(RM){S.open=o;S.turn=t;ui(1);return;}
+  const o0=S.open,t0=S.turn,start=performance.now();
+  const f=now=>{const u=Math.min(1,(now-start)/450),e=u<.5?2*u*u:1-Math.pow(2-2*u,2)/2;
+    S.open=o0+(o-o0)*e;S.turn=t0+(t-t0)*e;ui(u===1);if(u<1)tw=requestAnimationFrame(f);};
+  tw=requestAnimationFrame(f);
+}
+function step(now){
+  if(!play)return;
+  const dt=last?Math.min(.05,(now-last)/1000):0;last=now;
+  S.open+=dir*70*dt;if(S.open>=200){S.open=200;dir=-1;}if(S.open<=0){S.open=0;dir=1;}
+  ui(0);requestAnimationFrame(step);
+}
+oIn.addEventListener('input',()=>{stop();cancelAnimationFrame(tw);S.open=+oIn.value;ui(1);});
+tIn.addEventListener('input',()=>{cancelAnimationFrame(tw);S.turn=+tIn.value;ui(1);});
+for(const b of presets)b.addEventListener('click',()=>go(+b.dataset.o,b.dataset.t==null?S.turn:+b.dataset.t));
+pb.addEventListener('click',()=>{
+  if(play){stop();return;}
+  cancelAnimationFrame(tw);play=true;last=0;pb.textContent='Pause';pb.setAttribute('aria-pressed','true');requestAnimationFrame(step);
+});
+
+ui(0);
+for(const p of P)mark(p);
+}
+</script>
+</body>
+</html>
