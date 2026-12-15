@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ring bridge</title>
-<meta name="claude:search" content="Interactive line drawing of a bridge made from repeated rings, shown in four steps: one ring, rings turning inward, rings rising to midspan, and the finished bridge form. A slider widens the gap in each split ring of the final form and another turns the rings. Grey shaded rings with black outlines, dashed guide lines and red dimension arrows, like an architectural concept sketch.">
+<meta name="claude:search" content="Interactive line drawing of a bridge made from repeated rings, shown in four steps: one ring, rings turning inward, rings rising to midspan, and the finished bridge form. A slider widens the gap in each split ring of the final form and another turns the rings. Grey shaded rings with a square cross-section, black outlines, dashed guide lines and red dimension arrows, like an architectural concept sketch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
@@ -80,7 +80,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <button type="button" data-o="190">Wide open</button>
 <button type="button" id="play" aria-pressed="false">Play</button>
 </div>
-<p class="note">Opening is the angle of the gap cut from every ring; the darker ovals are the cut ends, so you can see where each gap sits. Ring turn is how far the rings swing away from edge-on at midspan.</p>
+<p class="note">Opening is the angle of the gap cut from every ring; the darker squares are the cut ends, so you can see where each gap sits. Ring turn is how far the rings swing away from edge-on at midspan.</p>
 </div>
 </div></section>
 
@@ -89,7 +89,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <div class="steps">
 <figure class="paper"><canvas id="s1" role="img" aria-label="A single ring standing on a dashed ground line."></canvas><figcaption class="cap">1. A ring defines the section.</figcaption></figure>
 <figure class="paper"><canvas id="s2" role="img" aria-label="Fifteen equal rings in a row, turning from open at the ends to edge-on at the middle."></canvas><figcaption class="cap">2. Repeated rings turn inward.</figcaption></figure>
-<figure class="paper"><canvas id="s3" role="img" aria-label="Split rings rising in height toward the middle, with red arrows marking the end and midspan heights."></canvas><figcaption class="cap">3. Ring height rises to midspan.</figcaption></figure>
+<figure class="paper"><canvas id="s3" role="img" aria-label="Closed rings rising in height toward the middle, with red arrows marking the end and midspan heights."></canvas><figcaption class="cap">3. Ring height rises to midspan.</figcaption></figure>
 <figure class="paper"><canvas id="s4" role="img" aria-label="The finished bridge form, matching the large drawing above."></canvas><figcaption class="cap">4. Rings complete the bridge form.</figcaption></figure>
 </div>
 </div></section>
@@ -100,64 +100,55 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 const INK='#1c1c1c',RED='#e3262b',RAD=Math.PI/180,TAU=Math.PI*2;
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-const scr=document.createElement('canvas'),sx=scr.getContext('2d');
 const RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* world units: y up, ground at y=0; rings turn about the vertical axis (th=0 faces you, 90deg is edge-on) */
 const fit=(b,W,H,p)=>{const s=Math.min((W-2*p)/(b[1]-b[0]),(H-2*p)/(b[3]-b[2])),ox=W/2-s*(b[0]+b[1])/2,oy=H/2+s*(b[2]+b[3])/2;return{s,X:x=>ox+x*s,Y:y=>oy-y*s};};
-const half=g=>{const c=Math.abs(Math.cos(g.th)),s=Math.abs(Math.sin(g.th));return g.kind==='tube'?g.R*c+g.r:g.R*c+g.h/2*s;};
-const topOf=g=>g.kind==='tube'?2*(g.R+g.r):2*g.R;
-const lin=(o,x0,y0,x1,y1,st)=>{const gr=o.createLinearGradient(x0,y0,x1,y1);for(const[p,c]of st)gr.addColorStop(p,c);return gr;};
-
-/* flat band ring: outer surface, front face, inner surface, see-through hole */
-function band(o,g,V,lw){
-  const s=V.s,R=g.R*s,ri=(g.R-g.t)*s,D=g.h*s,c=Math.abs(Math.cos(g.th)),sn=Math.sin(g.th);
-  const cx=V.X(g.x),cy=V.Y(g.R),xf=cx+D/2*sn,xb=cx-D/2*sn;
-  const E=(x,r)=>{o.moveTo(x+r*c,cy);o.ellipse(x,cy,r*c,r,0,0,TAU);};
-  const body=()=>{o.beginPath();E(xb,R);E(xf,R);o.rect(Math.min(xb,xf),cy-R,Math.abs(xf-xb),2*R);};
-  body();o.fillStyle=lin(o,0,cy-R,0,cy+R,[[0,'#fbfbfb'],[.55,'#ececec'],[1,'#d0d0d0']]);o.fill();
-  o.globalCompositeOperation='destination-over';o.strokeStyle=INK;o.lineWidth=lw*2;o.stroke();
-  o.globalCompositeOperation='source-over';
-  o.beginPath();E(xf,R);o.fillStyle=lin(o,xf-R,cy-R,xf+R,cy+R,[[0,'#f3f3f3'],[1,'#d9d9d9']]);o.fill();
-  o.save();o.beginPath();E(xf,ri);o.clip();
-  o.fillStyle=lin(o,0,cy-ri,0,cy+ri,[[0,'#b2b2b2'],[1,'#dddddd']]);o.fillRect(xf-R-D-4,cy-R-4,2*R+2*D+8,2*R+8);
-  o.globalCompositeOperation='destination-out';o.beginPath();E(xb,ri);o.fill();
-  o.restore();
-  o.strokeStyle=INK;o.lineWidth=lw*.8;
-  o.beginPath();E(xf,R);o.stroke();
-  o.beginPath();E(xf,ri);o.stroke();
-  o.save();o.beginPath();E(xf,ri);o.clip();o.beginPath();E(xb,ri);o.stroke();o.restore();
+const half=g=>Math.abs(Math.cos(g.th))*g.R+Math.abs(Math.sin(g.th))*g.sq/2;
+const LIGHT=(()=>{const v=[-.12,.5,.86],l=Math.hypot(...v);return v.map(q=>q/l);})();
+function shade(n,kind){
+  const d=Math.max(0,n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
+  const v=Math.round(kind==='c'?118+64*d:kind==='i'?160+86*d:168+86*d);
+  return'rgb('+v+','+v+','+v+')';
 }
 
-/* round tube ring, optionally split (C shape) with the gap facing outward; cut ends drawn as darker ovals */
-const SH=[['#a8a8a8',1.1,.55,.6],['#d5d5d5',1.5,-.12,-.15],['#e8e8e8',1,-.28,-.33],['#f9f9f9',.5,-.42,-.5]];
-function tube(o,g,V,lw){
-  const s=V.s,R=g.R*s,r=g.r*s,c=Math.abs(Math.cos(g.th)),st=Math.sin(g.th),cx=V.X(g.x),cy=V.Y(g.R+g.r);
-  const closed=g.gap<.01,a0=g.gc+g.gap/2,span=TAU-g.gap,N=Math.max(24,Math.ceil(span/TAU*110));
-  const path=(dx,dy)=>{o.beginPath();
-    if(closed){o.ellipse(cx+dx,cy+dy,R*c,R,0,0,TAU);o.closePath();return;}
-    for(let k=0;k<=N;k++){const p=a0+span*k/N,x=cx+dx+R*c*Math.cos(p),y=cy+dy-R*Math.sin(p);if(k)o.lineTo(x,y);else o.moveTo(x,y);}};
-  o.lineCap=closed?'round':'butt';o.lineJoin='round';
-  path(0,0);o.strokeStyle=lin(o,0,cy-R-r,0,cy+R+r,[[0,'#dcdcdc'],[1,'#b8b8b8']]);o.lineWidth=2*r;o.stroke();
-  o.globalCompositeOperation='source-atop';
-  for(const[col,f,dx,dy]of SH){path(dx*r,dy*r);o.strokeStyle=col;o.lineWidth=f*r;o.stroke();}
-  o.globalCompositeOperation='destination-over';
-  path(0,0);o.strokeStyle=INK;o.lineWidth=2*r+2*lw;o.stroke();
-  o.globalCompositeOperation='source-over';
-  if(closed)return;
-  for(const[p,sg]of[[a0,-1],[a0+span,1]]){
-    const ex=cx+R*c*Math.cos(p),ey=cy-R*Math.sin(p),ux=r*c*Math.cos(p),uy=-r*Math.sin(p),vx=r*st;
-    o.beginPath();
-    for(let k=0;k<=32;k++){const q=TAU*k/32,x=ex+Math.cos(q)*ux+Math.sin(q)*vx,y=ey+Math.cos(q)*uy;if(k)o.lineTo(x,y);else o.moveTo(x,y);}
-    o.closePath();
-    if(sg*Math.sin(p)*st>0){
-      o.fillStyle=lin(o,0,ey-r,0,ey+r,[[0,'#b4b4b4'],[1,'#868686']]);o.fill();
-      o.strokeStyle=INK;o.lineWidth=lw*.9;o.stroke();
-    }else{
-      o.globalCompositeOperation='destination-over';
-      o.fillStyle='#c4c4c4';o.fill();o.strokeStyle=INK;o.lineWidth=lw*2;o.stroke();
-      o.globalCompositeOperation='source-over';
-    }
+/* ring with a square cross-section: a square swept around a circle.
+   If gap>0 it is cut into an arc, gap centred on gc, and the cut faces are drawn darker. */
+function ring(ctx,g,V,lw){
+  const ct=Math.cos(g.th),st=Math.sin(g.th),u=[ct,0,-st],ax=[st,0,ct];
+  const Ro=g.R,Ri=g.R-g.sq,hz=g.sq/2,cy=g.R;
+  const closed=!(g.gap>.01),span=closed?TAU:TAU-g.gap,p0=closed?0:g.gc+g.gap/2;
+  const N=Math.max(24,Math.min(72,Math.ceil(span*Ro*V.s/10)));
+  const pt=(f,rho,z)=>{const c=Math.cos(f),s=Math.sin(f);
+    return[V.X(g.x+rho*c*u[0]+z*ax[0]),V.Y(cy+rho*s),rho*c*u[2]+z*ax[2]];};
+  const Q=[];
+  for(let k=0;k<=N;k++){const f=p0+span*k/N;Q.push([pt(f,Ri,-hz),pt(f,Ri,hz),pt(f,Ro,hz),pt(f,Ro,-hz)]);}
+  const nzOut=k=>Math.cos(p0+span*(k+.5)/N)*u[2];
+  const F=[];
+  const add=(c,n,kind,e)=>{if(n[2]<=1e-6)return;F.push({c,col:shade(n,kind),e,z:(c[0][2]+c[1][2]+c[2][2]+c[3][2])/4});};
+  for(let k=0;k<N;k++){
+    const m=p0+span*(k+.5)/N,cm=Math.cos(m),sm=Math.sin(m),n=[cm*u[0],sm,cm*u[2]],ni=[-n[0],-n[1],-n[2]];
+    const A=Q[k],B=Q[k+1];
+    const pk=k>0?k-1:(closed?N-1:-1),nk=k<N-1?k+1:(closed?0:-1);
+    const sil=(j,sg)=>j<0||sg*nzOut(j)<=1e-6;
+    add([A[3],B[3],B[2],A[2]],n,'o',[1,sil(nk,1),1,sil(pk,1)]);
+    add([A[0],B[0],B[1],A[1]],ni,'i',[1,sil(nk,-1),1,sil(pk,-1)]);
+    add([A[1],B[1],B[2],A[2]],ax,'f',[1,nk<0,1,pk<0]);
+    add([A[0],B[0],B[3],A[3]],[-ax[0],-ax[1],-ax[2]],'f',[1,nk<0,1,pk<0]);
+  }
+  if(!closed)for(const[f,sg,C]of[[p0,-1,Q[0]],[p0+span,1,Q[N]]]){
+    const t=[-Math.sin(f)*u[0],Math.cos(f),-Math.sin(f)*u[2]];
+    add([C[0],C[1],C[2],C[3]],[sg*t[0],sg*t[1],sg*t[2]],'c',[1,1,1,1]);
+  }
+  F.sort((a,b)=>a.z-b.z);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  for(const f of F){
+    const c=f.c;
+    ctx.beginPath();ctx.moveTo(c[0][0],c[0][1]);ctx.lineTo(c[1][0],c[1][1]);ctx.lineTo(c[2][0],c[2][1]);ctx.lineTo(c[3][0],c[3][1]);ctx.closePath();
+    ctx.fillStyle=f.col;ctx.fill();ctx.strokeStyle=f.col;ctx.lineWidth=1;ctx.stroke();
+    ctx.beginPath();let any=false;
+    for(let i=0;i<4;i++)if(f.e[i]){const p=c[i],q=c[(i+1)%4];ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);any=true;}
+    if(any){ctx.strokeStyle=INK;ctx.lineWidth=lw;ctx.stroke();}
   }
 }
 
@@ -180,19 +171,11 @@ function drawScene(cv,sc){
   const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
   const dpr=Math.min(2,window.devicePixelRatio||1),PW=Math.round(W*dpr),PH=Math.round(H*dpr);
   if(cv.width!==PW)cv.width=PW;if(cv.height!==PH)cv.height=PH;
-  if(scr.width<PW)scr.width=PW;if(scr.height<PH)scr.height=PH;
-  const k=clamp(W/760,.9,1.6),lw=k*dpr,ctx=cv.getContext('2d');
+  const k=clamp(W/760,.85,1.5),lw=k*dpr,ctx=cv.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,PW,PH);
   const V=fit(sc.box,PW,PH,8*dpr),dash=[5*k*dpr,4*k*dpr];
   const[g0,g1,gy]=sc.ground;line(ctx,[[V.X(g0),V.Y(gy)],[V.X(g1),V.Y(gy)]],INK,lw,dash);
-  for(const g of[...sc.rings].sort((a,b)=>b.w-a.w)){
-    const m=4*lw+4,cx=V.X(g.x),hw=half(g)*V.s+m;
-    const x0=Math.max(0,Math.floor(cx-hw)),y0=Math.max(0,Math.floor(V.Y(topOf(g))-m)),x1=Math.min(PW,Math.ceil(cx+hw)),y1=Math.min(PH,Math.ceil(V.Y(0)+m));
-    if(x1<=x0||y1<=y0)continue;
-    sx.setTransform(1,0,0,1,0,0);sx.globalCompositeOperation='source-over';sx.clearRect(x0,y0,x1-x0,y1-y0);
-    (g.kind==='tube'?tube:band)(sx,g,V,lw);
-    ctx.drawImage(scr,x0,y0,x1-x0,y1-y0,x0,y0,x1-x0,y1-y0);
-  }
+  for(const g of[...sc.rings].sort((a,b)=>b.w-a.w))ring(ctx,g,V,lw);
   if(sc.env)line(ctx,sc.env.map(([x,y])=>[V.X(x),V.Y(y)]),INK,lw,dash,true);
   if(sc.dims)for(const d of sc.dims){
     const yb=V.Y(0),yt=V.Y(d.h);
@@ -202,24 +185,24 @@ function drawScene(cv,sc){
 }
 
 /* step 1: one ring */
-const ringScene={box:[-1.8,1.8,-.6,2.6],ground:[-1.15,1.15,-.01],rings:[{kind:'band',x:0,R:1,h:.16,t:.2,th:-15*RAD,w:0}]};
+const ringScene={box:[-1.8,1.8,-.6,2.6],ground:[-1.15,1.15,-.01],rings:[{x:0,R:1,sq:.2,th:-15*RAD,gap:0,gc:0,w:0}]};
 
 /* step 2: equal rings turning from open at the ends to edge-on at the middle */
 const coil=(()=>{const n=15,m=7,rings=[];let x=0,prev=null;
   for(let i=0;i<n;i++){const d=i-m,a=Math.abs(d),th=(d<0?1:-1)*(90-18*a/m)*RAD,c=Math.abs(Math.cos(th));
-    if(prev!==null)x+=.44+.26*(prev+c)/2;prev=c;rings.push({kind:'band',x,R:1,h:.22,t:.12,th,w:a/m});}
+    if(prev!==null)x+=.44+.26*(prev+c)/2;prev=c;rings.push({x,R:1,sq:.16,th,gap:0,gc:0,w:a/m});}
   const mx=rings[m].x;for(const g of rings)g.x-=mx;
   const L=rings[0].x-half(rings[0]),Rr=rings[n-1].x+half(rings[n-1]);
   return{box:[L-.35,Rr+.35,-.55,2.55],ground:[L-.05,Rr+.05,-.08],rings};})();
 
-/* steps 3 and 4: rings rise to midspan; inner rings are split, end rings stay whole */
+/* steps 3 and 4: rings rise to midspan; step 3 keeps them closed, step 4 cuts every ring into an arc */
 function bridge(open,turn,dims){
-  const n=17,m=8,r=.12,He=2,Hm=3.9,sp=.8,pad=.14,rings=[];
+  const n=17,m=8,sq=.22,He=2,Hm=3.9,sp=.8,pad=.14,rings=[];
   for(let i=0;i<n;i++){
     const d=i-m,a=Math.abs(d),w=a/m,H=Hm-(Hm-He)*Math.pow(w,1.3);
     const x=Math.sign(d)*(a===m?(m-1)*sp+1.02:a*sp);
     const th=(d<0?1:-1)*Math.max(3,a===m?90-1.7*turn:90-turn*a/(m-1))*RAD;
-    rings.push({kind:'tube',x,R:H/2-r,r,th,gap:open*RAD,gc:d<0?Math.PI:0,w,H});
+    rings.push({x,R:H/2,sq,th,gap:open*RAD,gc:d<0?Math.PI:0,w,H});
   }
   const xe=rings[n-1].x;
   const sc={box:[-xe-1.45,xe+1.45,-.5,4.45],ground:[-xe-1.1,xe+1.1,-.12],rings,
@@ -228,7 +211,7 @@ function bridge(open,turn,dims){
     sc.dims=[{x:-xa,h:He,e0:-xa-.22,e1:-xe-.5},{x:xa,h:He,e0:xe+.5,e1:xa+.22},{x:0,h:Hm,e0:-.32,e1:.32}];}
   return sc;
 }
-const B3=bridge(130,18,true);
+const B3=bridge(0,18,true);
 
 const S={open:130,turn:18},KEY='ring-bridge-v1';
 try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');
