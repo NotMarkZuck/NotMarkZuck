@@ -80,7 +80,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <button type="button" data-o="190">Wide open</button>
 <button type="button" id="play" aria-pressed="false">Play</button>
 </div>
-<p class="note">Opening is the angle of the gap cut from each inner ring; the two end rings stay whole. Ring turn is how far the rings swing away from edge-on at midspan.</p>
+<p class="note">Opening is the angle of the gap cut from every ring; the darker ovals are the cut ends, so you can see where each gap sits. Ring turn is how far the rings swing away from edge-on at midspan.</p>
 </div>
 </div></section>
 
@@ -129,21 +129,36 @@ function band(o,g,V,lw){
   o.save();o.beginPath();E(xf,ri);o.clip();o.beginPath();E(xb,ri);o.stroke();o.restore();
 }
 
-/* round tube ring, optionally split (C shape) with the gap facing outward */
+/* round tube ring, optionally split (C shape) with the gap facing outward; cut ends drawn as darker ovals */
 const SH=[['#a8a8a8',1.1,.55,.6],['#d5d5d5',1.5,-.12,-.15],['#e8e8e8',1,-.28,-.33],['#f9f9f9',.5,-.42,-.5]];
 function tube(o,g,V,lw){
-  const s=V.s,R=g.R*s,r=g.r*s,c=Math.abs(Math.cos(g.th)),cx=V.X(g.x),cy=V.Y(g.R+g.r);
+  const s=V.s,R=g.R*s,r=g.r*s,c=Math.abs(Math.cos(g.th)),st=Math.sin(g.th),cx=V.X(g.x),cy=V.Y(g.R+g.r);
   const closed=g.gap<.01,a0=g.gc+g.gap/2,span=TAU-g.gap,N=Math.max(24,Math.ceil(span/TAU*110));
   const path=(dx,dy)=>{o.beginPath();
     if(closed){o.ellipse(cx+dx,cy+dy,R*c,R,0,0,TAU);o.closePath();return;}
     for(let k=0;k<=N;k++){const p=a0+span*k/N,x=cx+dx+R*c*Math.cos(p),y=cy+dy-R*Math.sin(p);if(k)o.lineTo(x,y);else o.moveTo(x,y);}};
-  o.lineCap='round';o.lineJoin='round';
+  o.lineCap=closed?'round':'butt';o.lineJoin='round';
   path(0,0);o.strokeStyle=lin(o,0,cy-R-r,0,cy+R+r,[[0,'#dcdcdc'],[1,'#b8b8b8']]);o.lineWidth=2*r;o.stroke();
   o.globalCompositeOperation='source-atop';
   for(const[col,f,dx,dy]of SH){path(dx*r,dy*r);o.strokeStyle=col;o.lineWidth=f*r;o.stroke();}
   o.globalCompositeOperation='destination-over';
   path(0,0);o.strokeStyle=INK;o.lineWidth=2*r+2*lw;o.stroke();
   o.globalCompositeOperation='source-over';
+  if(closed)return;
+  for(const[p,sg]of[[a0,-1],[a0+span,1]]){
+    const ex=cx+R*c*Math.cos(p),ey=cy-R*Math.sin(p),ux=r*c*Math.cos(p),uy=-r*Math.sin(p),vx=r*st;
+    o.beginPath();
+    for(let k=0;k<=32;k++){const q=TAU*k/32,x=ex+Math.cos(q)*ux+Math.sin(q)*vx,y=ey+Math.cos(q)*uy;if(k)o.lineTo(x,y);else o.moveTo(x,y);}
+    o.closePath();
+    if(sg*Math.sin(p)*st>0){
+      o.fillStyle=lin(o,0,ey-r,0,ey+r,[[0,'#b4b4b4'],[1,'#868686']]);o.fill();
+      o.strokeStyle=INK;o.lineWidth=lw*.9;o.stroke();
+    }else{
+      o.globalCompositeOperation='destination-over';
+      o.fillStyle='#c4c4c4';o.fill();o.strokeStyle=INK;o.lineWidth=lw*2;o.stroke();
+      o.globalCompositeOperation='source-over';
+    }
+  }
 }
 
 function line(ctx,pts,col,w,pat,curve){
@@ -204,7 +219,7 @@ function bridge(open,turn,dims){
     const d=i-m,a=Math.abs(d),w=a/m,H=Hm-(Hm-He)*Math.pow(w,1.3);
     const x=Math.sign(d)*(a===m?(m-1)*sp+1.02:a*sp);
     const th=(d<0?1:-1)*Math.max(3,a===m?90-1.7*turn:90-turn*a/(m-1))*RAD;
-    rings.push(a===m?{kind:'band',x,R:H/2,h:.26,t:.22,th,w,H}:{kind:'tube',x,R:H/2-r,r,th,gap:open*RAD,gc:d<0?Math.PI:0,w,H});
+    rings.push({kind:'tube',x,R:H/2-r,r,th,gap:open*RAD,gc:d<0?Math.PI:0,w,H});
   }
   const xe=rings[n-1].x;
   const sc={box:[-xe-1.45,xe+1.45,-.5,4.45],ground:[-xe-1.1,xe+1.1,-.12],rings,
@@ -236,7 +251,7 @@ function ui(save){
   const o=Math.round(S.open),t=Math.round(S.turn);
   oIn.value=o;tIn.value=t;$('oOut').textContent=o+'°';$('tOut').textContent=t+'°';
   oIn.style.setProperty('--p',o/200*100+'%');tIn.style.setProperty('--p',t/40*100+'%');
-  $('big').setAttribute('aria-label','Bridge of 17 rings rising to midspan. Inner rings split open by '+o+' degrees and turned '+t+' degrees.');
+  $('big').setAttribute('aria-label','Bridge of 17 rings rising to midspan. Every ring split open by '+o+' degrees and turned '+t+' degrees.');
   for(const b of presets)b.setAttribute('aria-pressed',String(+b.dataset.o===o&&(b.dataset.t==null||+b.dataset.t===t)));
   for(const p of P)if(p.live)mark(p);
   if(save)try{localStorage.setItem(KEY,JSON.stringify({open:o,turn:t}));}catch(e){}
