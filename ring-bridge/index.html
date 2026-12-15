@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ring bridge</title>
-<meta name="claude:search" content="Interactive line drawing of a bridge made from repeated rings, shown in five steps: one ring, rings turning inward, rings rising to midspan, split arcs forming the bridge, and a translucent veil over the arcs that leaves each opening clear. A slider widens the gap in each split ring and another turns the rings. Grey shaded rings with a square cross-section, black outlines, dashed guide lines and red dimension arrows, like an architectural concept sketch.">
+<meta name="claude:search" content="Interactive line drawing of a bridge made from repeated rings, shown in five steps: one ring, rings turning inward, rings rising to midspan, split arcs forming the bridge, and a translucent veil over the arcs that leaves each opening clear. A slider widens the gap in each split ring and another turns the rings, and each diagram can be saved as a PNG. Grey shaded rings with a square cross-section, black outlines, dashed guide lines and red dimension arrows, like an architectural concept sketch.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
@@ -50,6 +50,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 @media(max-width:1000px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.steps figure,.steps figure:nth-child(n+4){grid-column:span 1}.steps figure:last-child{grid-column:1/-1}}
 @media(max-width:700px){#big{aspect-ratio:1.6/1}.ctrl{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}.steps figure:last-child{grid-column:auto}.steps figure:nth-child(n+4) canvas{aspect-ratio:1.75/1}}
+[hidden]{display:none!important}
+.dl{display:inline-flex;align-items:center;gap:6px;flex:none}
+.paper .dl{color:#1b1b1b;border-color:#1b1b1b;background:#fff;padding:0 14px}
+.steps .cap{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 10px 10px 14px;min-height:54px}
 @media(prefers-reduced-motion:reduce){#play{display:none}}
 </style>
 </head>
@@ -82,19 +86,20 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 <button type="button" data-o="190">Wide open</button>
 <button type="button" id="play" aria-pressed="false">Play</button>
 <button type="button" id="veil" aria-pressed="true">Show veil</button>
+<button type="button" class="dl" data-d="big" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Download PNG</button>
 </div>
-<p class="note">Opening is the angle of the gap cut from every ring; the darker squares are the cut ends, so you can see where each gap sits. Ring turn is how far the rings swing away from edge-on at midspan. Show veil switches the large drawing between step 4 and step 5.</p>
+<p class="note">Opening is the angle of the gap cut from every ring; the darker squares are the cut ends, so you can see where each gap sits. Ring turn is how far the rings swing away from edge-on at midspan. Show veil switches the large drawing between step 4 and step 5. Download PNG saves the drawing you see, with its caption.</p>
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
 <h2>How the form builds up</h2>
 <div class="steps">
-<figure class="paper"><canvas id="s1" role="img" aria-label="A single ring standing on a dashed ground line."></canvas><figcaption class="cap">1. A ring defines the section.</figcaption></figure>
-<figure class="paper"><canvas id="s2" role="img" aria-label="Fifteen equal rings in a row, turning from open at the ends to edge-on at the middle."></canvas><figcaption class="cap">2. Repeated rings turn inward.</figcaption></figure>
-<figure class="paper"><canvas id="s3" role="img" aria-label="Closed rings rising in height toward the middle, with red arrows marking the end and midspan heights."></canvas><figcaption class="cap">3. Ring height rises to midspan.</figcaption></figure>
-<figure class="paper"><canvas id="s4" role="img" aria-label="The finished bridge form, matching the large drawing above."></canvas><figcaption class="cap">4. Rings complete the bridge form.</figcaption></figure>
-<figure class="paper"><canvas id="s5" role="img" aria-label="The bridge wrapped in a translucent veil stretched between the arcs, stopping at the cut ends so each opening stays clear."></canvas><figcaption class="cap">5. A veil covers the arcs, leaving the openings clear.</figcaption></figure>
+<figure class="paper"><canvas id="s1" role="img" aria-label="A single ring standing on a dashed ground line."></canvas><figcaption class="cap"><span>1. A ring defines the section.</span><button type="button" class="dl" data-d="s1" hidden aria-label="Download diagram 1 as PNG"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>PNG</button></figcaption></figure>
+<figure class="paper"><canvas id="s2" role="img" aria-label="Fifteen equal rings in a row, turning from open at the ends to edge-on at the middle."></canvas><figcaption class="cap"><span>2. Repeated rings turn inward.</span><button type="button" class="dl" data-d="s2" hidden aria-label="Download diagram 2 as PNG"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>PNG</button></figcaption></figure>
+<figure class="paper"><canvas id="s3" role="img" aria-label="Closed rings rising in height toward the middle, with red arrows marking the end and midspan heights."></canvas><figcaption class="cap"><span>3. Ring height rises to midspan.</span><button type="button" class="dl" data-d="s3" hidden aria-label="Download diagram 3 as PNG"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>PNG</button></figcaption></figure>
+<figure class="paper"><canvas id="s4" role="img" aria-label="The finished bridge form, matching the large drawing above."></canvas><figcaption class="cap"><span>4. Rings complete the bridge form.</span><button type="button" class="dl" data-d="s4" hidden aria-label="Download diagram 4 as PNG"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>PNG</button></figcaption></figure>
+<figure class="paper"><canvas id="s5" role="img" aria-label="The bridge wrapped in a translucent veil stretched between the arcs, stopping at the cut ends so each opening stays clear."></canvas><figcaption class="cap"><span>5. A veil covers the arcs, leaving the openings clear.</span><button type="button" class="dl" data-d="s5" hidden aria-label="Download diagram 5 as PNG"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>PNG</button></figcaption></figure>
 </div>
 </div></section>
 </main>
@@ -237,9 +242,9 @@ function arrow(ctx,x,yb,yt,w,hd){
   ctx.restore();
 }
 
-function drawScene(cv,sc){
-  const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
-  const dpr=Math.min(2,window.devicePixelRatio||1),PW=Math.round(W*dpr),PH=Math.round(H*dpr);
+function drawScene(cv,sc,size){
+  const W=size?size.W:cv.clientWidth,H=size?size.H:cv.clientHeight;if(!W||!H)return;
+  const dpr=size?size.dpr:Math.min(2,window.devicePixelRatio||1),PW=Math.round(W*dpr),PH=Math.round(H*dpr);
   if(cv.width!==PW)cv.width=PW;if(cv.height!==PH)cv.height=PH;
   const k=clamp(W/760,.85,1.5),lw=k*dpr,ctx=cv.getContext('2d');
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.fillStyle='#fff';ctx.fillRect(0,0,PW,PH);
@@ -342,6 +347,49 @@ pb.addEventListener('click',()=>{
   if(play){stop();return;}
   cancelAnimationFrame(tw);play=true;last=0;pb.textContent='Pause';pb.setAttribute('aria-pressed','true');requestAnimationFrame(step);
 });
+
+/* PNG downloads: each diagram is redrawn large with its caption, then offered through the platform's save prompt */
+const CAP=['','1. A ring defines the section.','2. Repeated rings turn inward.','3. Ring height rises to midspan.','4. Rings complete the bridge form.','5. A veil covers the arcs, leaving the openings clear.'];
+const DL={
+  s1:{n:1,name:'ring',ar:1.75,sc:()=>ringScene},
+  s2:{n:2,name:'rings-turn-inward',ar:1.75,sc:()=>coil},
+  s3:{n:3,name:'height-rises',ar:2.5,sc:()=>B3},
+  s4:{n:4,name:'arcs',ar:2.5,live:1,sc:()=>bridge(S.open,S.turn,false,false)},
+  s5:{n:5,name:'veil',ar:2.5,live:1,sc:()=>bridge(S.open,S.turn,false,true)}};
+async function pngOf(d){
+  try{await document.fonts.ready;}catch(e){}
+  const W=1600,H=Math.round(W/d.ar),capH=84,dpr=2;
+  const art=document.createElement('canvas');drawScene(art,d.sc(),{W,H,dpr});
+  const out=document.createElement('canvas');out.width=W*dpr;out.height=(H+capH)*dpr;
+  const o=out.getContext('2d');o.fillStyle='#fff';o.fillRect(0,0,out.width,out.height);o.drawImage(art,0,0);
+  o.fillStyle='#1b1b1b';o.font=30*dpr+'px "Nunito Sans", system-ui, sans-serif';o.textBaseline='middle';
+  o.fillText(CAP[d.n],48*dpr,(H+capH/2-12)*dpr);
+  return new Promise((res,rej)=>out.toBlob(b=>b?res(b):rej({code:'png'}),'image/png'));
+}
+let dls=null;
+const dlBtns=[...document.querySelectorAll('.dl')];
+function flash(b,txt,html,ms){b.textContent=txt;setTimeout(()=>{b.innerHTML=html;},ms||2200);}
+for(const b of dlBtns)b.addEventListener('click',async()=>{
+  if(!dls||b.disabled)return;
+  const d=DL[b.dataset.d==='big'?(S.veil?'s5':'s4'):b.dataset.d],html=b.innerHTML;
+  b.disabled=true;
+  try{
+    const blob=await pngOf(d);
+    await dls.save({filename:'ring-bridge-'+d.n+'-'+d.name+(d.live?'-opening-'+Math.round(S.open):'')+'.png',data:blob});
+    flash(b,'Saved',html);
+  }catch(e){
+    const c=e&&e.code;
+    if(c==='declined')b.innerHTML=html;
+    else if(c==='host_unavailable')flash(b,'Open in a browser to save',html,4000);
+    else if(c==='rate_limited')flash(b,'Try again in a moment',html);
+    else if(c==='unavailable'||c==='not_granted'||c==='capability_disabled'||c==='capability_removed'){for(const x of dlBtns)x.hidden=true;}
+    else flash(b,"Couldn't save",html);
+  }finally{b.disabled=false;}
+});
+(async()=>{
+  try{dls=window.claude&&window.claude.use?await window.claude.use('downloads'):null;}catch(e){dls=null;}
+  if(dls)for(const b of dlBtns)b.hidden=false;
+})();
 
 ui(0);
 for(const p of P)mark(p);
