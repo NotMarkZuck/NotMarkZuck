@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arc and line tile explorer</title>
-<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. Similar to Truchet tiles.">
+<meta name="claude:search" content="An interactive explorer for a two-tile pattern system: a quarter-arc tile and a three-line tile, each 1 by 1 inch, rotated to fill a grid up to 100 by 100. Randomize, click tiles to rotate them, compare free versus connected snake-like patterns, and see exact counts of how many configurations exist. A gallery shows every connected 2 by 2 module, colour-coded by tile orientation. The current pattern can be downloaded as a PNG. Similar to Truchet tiles.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: engineering datasheet, exact and calm
@@ -50,7 +50,7 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;whit
   <div><label for="n">Grid size: <span id="nv"></span></label><input id="n" type="range" min="2" max="100" value="12"></div>
   <div><label>Rule</label><div class="row"><button id="mFree">Free: any tile anywhere</button><button id="mCon" class="on">Connected: bands never break</button></div></div>
   <div><label for="bias">Arc vs line mix: <span id="bv"></span></label><input id="bias" type="range" min="0" max="100" value="65"></div>
-  <div class="row"><button class="pri" id="rand">New random pattern</button><button id="undo">Undo</button></div>
+  <div class="row"><button class="pri" id="rand">New random pattern</button><button id="undo">Undo</button><button id="png" hidden>Download PNG</button></div><div class="note" id="pngmsg" aria-live="polite"></div>
   <div><div class="note">Possible configurations of this <span id="nn"></span> grid under the current rule</div><div class="big" id="cnt"></div><div class="note" id="cntx"></div></div>
   <div><label>The 6 tile states (click the grid to rotate a tile through them)</label><div class="tiles" id="tiles"></div></div>
  </div>
@@ -149,6 +149,12 @@ $('mFree').onclick=()=>{con=false;$('mFree').classList.add('on');$('mCon').class
 $('mCon').onclick=()=>{con=true;$('mCon').classList.add('on');$('mFree').classList.remove('on');randomize()};
 $('rand').onclick=randomize;$('undo').onclick=()=>{if(hist.length){G=hist.pop();render()}};
 $('bias').onchange=randomize;
+let dl=null;(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){dl=null}if(dl)$('png').hidden=false})();
+$('png').onclick=async()=>{const px=Math.max(8,Math.min(64,Math.floor(6000/N))),W=px*N,c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,W,W);for(let i=0;i<N*N;i++)draw(x,T[G[i]],(i%N)*px,Math.floor(i/N)*px,px,'#000');
+ const blob=await new Promise(r=>c.toBlob(r,'image/png'));$('pngmsg').textContent='';
+ try{await dl.save({filename:'tiles-'+N+'x'+N+'.png',data:blob});$('pngmsg').textContent='Saved.'}
+ catch(e){$('pngmsg').textContent=e&&e.code==='declined'?'Download cancelled.':e&&e.code==='rate_limited'?'Please wait a moment and try again.':'Download is not available here.';if(e&&['unavailable','host_unavailable','not_granted','capability_disabled','capability_removed'].includes(e.code))$('png').hidden=true}};
 $('nv').textContent=N+' × '+N;$('bv').textContent='65% arcs';
 randomize();hist=[];table();tiles();gallery();
 const ro=new ResizeObserver(()=>{render();tiles();gallery()});ro.observe(document.body);
